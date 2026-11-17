@@ -16,6 +16,7 @@ import { ensureCsrf, csrfProtection, requireAuth, refreshSessionUser, exposeFlas
 import { navStats, notificationHref } from "./queries.js";
 import { notificationFeed } from "./notify.js";
 import { cleanupPreviews } from "./import.js";
+import { cleanupClientChecks } from "./client-check.js";
 import { getProjects } from "./sources/modrinth.js";
 import { startScheduler, schedulerState } from "./scheduler.js";
 import {
@@ -29,6 +30,7 @@ import { KINDS, KIND_ORDER, kindLabel, kindPlural, kindFolder } from "./kinds.js
 import { authRouter } from "./routes/auth.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { instancesRouter } from "./routes/instances.js";
+import { clientCheckRouter } from "./routes/client-check.js";
 import { modsRouter } from "./routes/mods.js";
 import { importsRouter } from "./routes/imports.js";
 import { approvalsRouter } from "./routes/approvals.js";
@@ -136,6 +138,7 @@ if (userCount[0].n === 0) {
 }
 
 await cleanupPreviews(24 * 7).catch(() => {});
+await cleanupClientChecks(24 * 7).catch(() => {});
 
 const app = express();
 if (config.trustProxy) app.set("trust proxy", 1);
@@ -332,6 +335,7 @@ app.use(progressRouter);
 
 app.use(dashboardRouter);
 app.use(instancesRouter);
+app.use(clientCheckRouter);
 app.use(importsRouter);
 app.use(modsRouter);
 app.use(approvalsRouter);

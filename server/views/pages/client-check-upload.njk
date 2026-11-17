@@ -1,0 +1,111 @@
+{% extends "layout.njk" %}
+{% from "partials/icon.njk" import icon %}
+
+{% block content %}
+<a class="backlink" href="/instances/{{ instance.id }}">{{ icon('arrow-left') }} {{ instance.name }}</a>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Client check</p>
+    <h1 class="page-title">Check a client pack</h1>
+    <p class="page-sub">Upload the .mrpack or .zip the client is running. ModWatch compares it with this instance and lists what the client needs to add, replace, remove or toggle. The instance and its server are not changed.</p>
+  </div>
+</div>
+
+{% if error %}
+<div class="error-box" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>
+{% endif %}
+
+<div class="layout-main">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Choose the client pack</h2>
+        <p class="panel-sub">A .mrpack or a .zip of the client files</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <form class="form" method="post" action="/instances/{{ instance.id }}/client-check" enctype="multipart/form-data"
+        data-progress-upload
+        data-progress-title="Checking the client pack"
+        data-progress-message="Reading the archive, hashing project files and comparing them with this instance."
+        data-progress-steps="Upload the archive|Read the pack|Hash project files|Compare with the instance|Build the report"
+        data-progress-done-title="Check complete"
+        data-progress-done-label="Open the report">
+        {% include "partials/csrf.njk" %}
+        <div class="dropzone" data-dropzone>
+          <input type="file" name="pack" accept=".mrpack,.zip,application/zip,application/x-zip-compressed" required aria-label="Client pack file">
+          <span class="dropzone-icon">{{ icon('upload') }}</span>
+          <p class="dropzone-title">Drop the client pack here or browse</p>
+          <p class="dropzone-name" data-dropzone-name>No file chosen yet</p>
+          <p class="dropzone-note">.mrpack or .zip, up to {{ maxUploadMb }} MB</p>
+        </div>
+        <p class="hint">Read-only. The instance, its project list and the server files stay untouched.</p>
+        <div class="form-actions">
+          <button class="btn primary" type="submit">{{ icon('upload') }} Check the pack</button>
+          <a class="btn ghost" href="/instances/{{ instance.id }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">What gets compared</h2>
+          <p class="panel-sub">The instance is the reference</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">1</span>
+            <div><strong>Missing in client</strong><p>Projects tracked in the instance that the client does not have.</p></div>
+          </div>
+          <div class="step">
+            <span class="step-num">2</span>
+            <div><strong>Version mismatch</strong><p>The same project with a different file or hash. The report shows both sides.</p></div>
+          </div>
+          <div class="step">
+            <span class="step-num">3</span>
+            <div><strong>Extra in client</strong><p>Files in the client that this instance does not track.</p></div>
+          </div>
+          <div class="step">
+            <span class="step-num">4</span>
+            <div><strong>Disabled state</strong><p>The file is present on both sides but one side has it enabled and the other disabled.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">After the check</h2>
+          <p class="panel-sub">Report and download</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <p class="faint" style="font-size:12px;line-height:1.6">The report lists every difference. Download the instance files that need to be added or replaced as one .zip, plus <code>client-check.txt</code> with the exact actions, including extra files to remove.</p>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Accepted archives</h2>
+          <p class="panel-sub">Common client layouts</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="kv">
+          <div class="kv-row"><span class="kv-label">.mrpack</span><span class="kv-value">Reads <code>modrinth.index.json</code> and the overrides.</span></div>
+          <div class="kv-row"><span class="kv-label">.zip</span><span class="kv-value">Reads <code>mods/</code>, <code>resourcepacks/</code>, <code>shaderpacks/</code> and <code>datapacks/</code>, at the root or inside one folder.</span></div>
+          <div class="kv-row"><span class="kv-label">Jar files</span><span class="kv-value">Jars at the zip root are read as mods.</span></div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

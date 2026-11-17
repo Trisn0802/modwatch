@@ -48,6 +48,7 @@
     <a class="btn" href="/instances/{{ instance.id }}/mods/new">{{ icon('plus') }} Add project</a>
     <a class="btn" href="/instances/{{ instance.id }}/files">{{ icon('folder') }} Files{% if fileCount %} ({{ fileCount }}){% endif %}</a>
     <a class="btn" href="/instances/{{ instance.id }}/servers">{{ icon('database') }} Servers</a>
+    <a class="btn" href="/instances/{{ instance.id }}/client-check">{{ icon('upload') }} Check client pack</a>
     {% if isAdmin and stats.updates %}
     <form method="post" action="/instances/{{ instance.id }}/update-all" data-confirm-title="Update all mods?" data-confirm-label="Update all" data-confirm="Download the latest jars for {{ stats.updates }} mod{% if stats.updates != 1 %}s{% endif %} to this server, move the installed baseline and verify the result?">
       {% include "partials/csrf.njk" %}
@@ -82,48 +83,6 @@
           <input type="hidden" name="all" value="1">
           <button type="submit" class="download" title="One zip with mods/, resourcepacks/, shaderpacks/ and datapacks/ folders">{{ icon('download') }} Download all files (.zip)</button>
         </form>
-        {# {% if sourceCounts.modrinth %}
-        <form method="post" action="/instances/{{ instance.id }}/download-zip" data-download>
-          {% include "partials/csrf.njk" %}
-          <input type="hidden" name="all" value="1">
-          <input type="hidden" name="source" value="modrinth">
-          <button type="submit" class="download">{{ icon('download') }} Modrinth files ({{ sourceCounts.modrinth }})</button>
-        </form>
-        {% endif %}
-        {% if sourceCounts.curseforge %}
-        <form method="post" action="/instances/{{ instance.id }}/download-zip" data-download>
-          {% include "partials/csrf.njk" %}
-          <input type="hidden" name="all" value="1">
-          <input type="hidden" name="source" value="curseforge">
-          <button type="submit" class="download">{{ icon('download') }} CurseForge files ({{ sourceCounts.curseforge }})</button>
-        </form>
-        {% endif %}
-        {% if sourceCounts.github %}
-        <form method="post" action="/instances/{{ instance.id }}/download-zip" data-download>
-          {% include "partials/csrf.njk" %}
-          <input type="hidden" name="all" value="1">
-          <input type="hidden" name="source" value="github">
-          <button type="submit" class="download">{{ icon('download') }} GitHub files ({{ sourceCounts.github }})</button>
-        </form>
-        {% endif %}
-        {% if sourceCounts.manual %}
-        <form method="post" action="/instances/{{ instance.id }}/download-zip" data-download>
-          {% include "partials/csrf.njk" %}
-          <input type="hidden" name="all" value="1">
-          <input type="hidden" name="source" value="manual">
-          <button type="submit" class="download">{{ icon('download') }} Manual files ({{ sourceCounts.manual }})</button>
-        </form>
-        {% endif %}
-        {% for option in kindOptions %}
-        {% if option.count %}
-        <form method="post" action="/instances/{{ instance.id }}/download-zip" data-download>
-          {% include "partials/csrf.njk" %}
-          <input type="hidden" name="all" value="1">
-          <input type="hidden" name="kind" value="{{ option.value }}">
-          <button type="submit" class="download">{{ icon('download') }} {{ option.label }} ({{ option.count }})</button>
-        </form>
-        {% endif %}
-        {% endfor %} #}
         <div class="menu-sep"></div>
         {% if instance.share_token %}
         <a href="/s/{{ instance.share_token }}" target="_blank" rel="noopener">{{ icon('link') }} Open share page</a>

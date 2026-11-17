@@ -1,0 +1,129 @@
+{% extends "layout.njk" %}
+{% from "partials/icon.njk" import icon %}
+{% from "partials/kind-badge.njk" import kindBadge %}
+{% from "partials/source-icon.njk" import sourceIcon %}
+
+{% block content %}
+<a class="backlink" href="/instances/{{ instance.id }}">{{ icon('arrow-left') }} {{ instance.name }}</a>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><span class="dot {% if differences.length %}warn{% else %}live{% endif %}"></span> Client check</p>
+    <h1 class="page-title">Client pack report</h1>
+    <p class="page-sub">{{ report.fileName }} compared with {{ instance.name }}{% if report.kind == 'mrpack' %} · {{ report.pack.name }}{% if report.pack.version %} {{ report.pack.version }}{% endif %}{% endif %} · {{ report.createdAt | relative }}</p>
+  </div>
+  <div class="page-actions">
+    {% if downloadCount %}
+    <a class="btn primary" href="/instances/{{ instance.id }}/client-check/{{ report.token }}/download" data-download>{{ icon('download') }} Download update files (.zip)</a>
+    {% endif %}
+    <a class="btn" href="/instances/{{ instance.id }}/export/latest" download data-download>{{ icon('download') }} Download instance .mrpack</a>
+    <a class="btn" href="/instances/{{ instance.id }}/client-check">{{ icon('upload') }} Check another</a>
+  </div>
+</div>
+
+{% for warning in report.warnings %}
+<div class="notice" style="margin-bottom:12px">{{ warning }}</div>
+{% endfor %}
+
+<div class="import-summary" style="margin-bottom:16px">
+  <div class="import-stat"><strong class="{% if report.totals.missing %}neg{% endif %}">{{ report.totals.missing }}</strong>missing in client</div>
+  <div class="import-stat"><strong class="{% if report.totals.version %}warn{% endif %}">{{ report.totals.version }}</strong>version mismatch</div>
+  <div class="import-stat"><strong class="faint">{{ report.totals.extra }}</strong>extra in client</div>
+  <div class="import-stat"><strong class="faint">{{ report.totals.disabled }}</strong>disabled mismatch</div>
+  <div class="import-stat"><strong class="accent">{{ report.totals.ok }}</strong>up to date</div>
+</div>
+
+{% if differences.length %}
+<section class="panel">
+  <div class="panel-head">
+    <div><h2 class="panel-title">Differences</h2><p class="panel-sub">Every row needs an action on the client</p></div>
+    <span class="count-note">{{ differences.length }} row{% if differences.length != 1 %}s{% endif %}</span>
+  </div>
+  <div class="table-wrap scroll-list">
+    <table class="board mods-board">
+      <thead>
+        <tr><th>Project</th><th>Client</th><th>Instance</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for row in differences %}
+        {% if row.status == 'missing' %}{% set actionLabel = 'Add to client' %}
+        {% elif row.status == 'version' %}{% set actionLabel = 'Replace on client' %}
+        {% elif row.status == 'extra' %}{% set actionLabel = 'Remove from client' %}
+        {% elif row.status == 'disabled' %}
+          {% if row.mod.disabled %}{% set actionLabel = 'Disable on client' %}{% else %}{% set actionLabel = 'Enable on client' %}{% endif %}
+        {% else %}{% set actionLabel = 'Up to date' %}{% endif %}
+        <tr class="{% if row.mod and row.mod.disabled %}is-disabled{% endif %}">
+          <td>
+            <div class="mod-cell">
+              {% if row.mod %}
+                {% set art = row.mod | modIcon %}
+                <span class="mod-thumb">
+                  {% if art %}
+                  <img class="mod-icon" src="{{ art }}" alt="" width="48" height="48" loading="lazy" data-fallback="{{ row.mod.name | initials }}">
+                  {% else %}
+                  <span class="mod-icon fallback">{{ row.mod.name | initials }}</span>
+                  {% endif %}
+                </span>
+                <span class="mod-copy">
+                  <a class="mod-name" href="/mods/{{ row.mod.id }}">{{ row.mod.name }}</a>
+                  <span class="mod-file">{{ row.mod.file_name or 'No file recorded' }}</span>
+                  <span class="mod-meta-line">
+                    {{ kindBadge(row.kind) }}
+                    {% set src = (row.mod.source or 'manual') | sourceMeta %}
+                    <span class="source-label {{ row.mod.source or 'manual' }}">{{ sourceIcon(row.mod.source or 'manual') }}{{ src.label }}</span>
+                  </span>
+                </span>
+              {% else %}
+                <span class="mod-thumb"><span class="mod-icon fallback">{{ (row.client.fileName or '?') | initials }}</span></span>
+                <span class="mod-copy">
+                  <span class="mod-name">{{ row.client.fileName }}</span>
+                  <span class="mod-file">{{ row.client.version or 'Version unknown' }}</span>
+                  <span class="mod-meta-line">{{ kindBadge(row.kind) }} <span class="faint">Only in the client</span></span>
+                </span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if row.client %}
+            <span class="cell-main">{{ row.client.fileName }}</span>
+            <span class="cell-sub">{{ row.client.version or 'Version unknown' }}{% if row.client.disabled %} · Disabled{% endif %}</span>
+            {% else %}
+            <span class="faint">Not present</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.mod %}
+            <span class="cell-main">{{ row.mod.file_name or 'No file recorded' }}</span>
+            <span class="cell-sub">{{ row.mod.installed_version or 'Version unknown' }}{% if row.mod.disabled %} · Disabled{% endif %}</span>
+            {% else %}
+            <span class="faint">Not tracked</span>
+            {% endif %}
+          </td>
+          <td><span class="pill {% if row.status == 'missing' %}neg{% elif row.status == 'extra' %}muted{% else %}warn{% endif %}">{{ actionLabel }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body">
+    <p class="hint">The update zip contains the instance files for missing, replacement and disabled rows, plus <code>client-check.txt</code> with the exact actions. Extra files are listed in the manifest for removal.</p>
+  </div>
+</section>
+{% else %}
+<section class="panel">
+  <div class="panel-body">
+    <div class="empty-state">
+      <div class="empty-inner">
+        <span class="empty-icon">{{ icon('check') }}</span>
+        <p class="empty-title">The client pack matches the instance</p>
+        <p class="empty-text">No missing projects, version differences, extra files or disabled-state changes were found. {{ report.totals.ok }} project{% if report.totals.ok != 1 %}s{% endif %} checked.</p>
+        <div class="empty-actions">
+          <a class="btn" href="/instances/{{ instance.id }}/client-check">{{ icon('upload') }} Check another pack</a>
+          <a class="btn" href="/instances/{{ instance.id }}/export/latest" download data-download>{{ icon('download') }} Download instance .mrpack</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
