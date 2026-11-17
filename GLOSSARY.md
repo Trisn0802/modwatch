@@ -60,6 +60,12 @@ password or photo, announced to that account with a before/after summary and
 an optional reason.
 _Avoid_: user edit, profile update
 
+**Client check**:
+A read-only comparison of a client's uploaded .mrpack or .zip against a
+ModWatch instance. It reports missing, version, extra, disabled and up-to-date
+rows, and can build a zip of the instance files the client must add or replace.
+_Avoid_: client sync, pack diff
+
 **Job**:
 One recorded apply, with per-file items, a log and a final status:
 succeeded, rolled_back or failed.
