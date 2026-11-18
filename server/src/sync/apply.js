@@ -9,8 +9,9 @@ import { logActivity } from "../activity.js";
 import { createNotifications, telegramSend } from "../notify.js";
 import { scanTarget, syncConnectionById, syncTargetById } from "./index.js";
 import { createRemote } from "./remote.js";
+import { archivePath, discardArchive, hasArchiveFile, storeArchiveFile } from "./archive.js";
 
-const APPLY_ACTIONS = new Set(["add", "replace", "disable", "enable"]);
+const APPLY_ACTIONS = new Set(["add", "replace", "remove", "disable", "enable"]);
 const MAX_CHANGES = 50;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -125,6 +126,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
   let job = null;
   let remote = null;
   let serverName = "The server";
+  let keepArchive = false;
   const logLines = [];
   try {
     const target = await syncTargetById(targetId);
@@ -146,7 +148,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       }),
     });
     const items = scan.plan.items.filter((item) => APPLY_ACTIONS.has(item.action));
-    if (!items.length) throw new Error("There are no add, replace, enable or disable items to apply.");
+    if (!items.length) throw new Error("There are no add, replace, remove, enable or disable items to apply.");
     if (items.length > MAX_CHANGES) throw new Error(`The plan has ${items.length} changes; the safety limit is ${MAX_CHANGES}.`);
 
     let state = await remote.power.status();
@@ -185,6 +187,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
 
     // Download every new jar before the server is stopped.
     report({ stage: "prepare", message: "Preparing local jars", percent: 28 });
+    const modsPath = target.mods_path || "mods";
     const prepared = new Map();
     for (const item of items) {
       if (!["add", "replace"].includes(item.action)) continue;
@@ -201,26 +204,36 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       });
     }
 
+    // Keep the jars this job replaces or removes on ModWatch for the length of
+    // the job. They are the rollback source now that the server keeps no
+    // mods_backup copy.
+    const archiveItems = items.filter((item) => ["replace", "remove"].includes(item.action) && item.oldFile);
+    if (archiveItems.length) {
+      report({ stage: "archive", message: "Saving the old jars on ModWatch", percent: 32 });
+      for (const item of archiveItems) {
+        const oldPath = path.posix.join(modsPath, item.oldFile);
+        if (!(await remote.files.exists(oldPath))) {
+          if (item.action === "remove") continue;
+          throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
+        }
+        const buffer = await remote.files.read(oldPath);
+        if (item.remoteSha1) {
+          const actual = crypto.createHash("sha1").update(buffer).digest("hex");
+          if (actual !== item.remoteSha1) {
+            throw new Error(`${item.name}: the old file changed while preparing the rollback copy.`);
+          }
+        }
+        await storeArchiveFile({ targetId: target.id, jobId: job.id, fileName: item.oldFile, buffer });
+        await appendJobLog(job.id, logLines, `Archived ${item.oldFile}`);
+      }
+    }
+
     const startTimeoutMs = Math.max(60, Number(target.start_timeout_seconds) || 300) * 1000;
     const stopTimeoutMs = remote.stopTimeoutMs || 180_000;
-    const modsPath = target.mods_path || "mods";
-    const backupDir = path.posix.join(path.posix.dirname(modsPath), "mods_backup", String(job.id));
     let stopped = false;
     const applied = [];
     try {
-      await remote.files.mkdir(backupDir);
       await remote.files.mkdir(modsPath);
-
-      report({ stage: "backup", message: "Backing up the jars that will change", percent: 35 });
-      for (const item of items) {
-        if (!item.oldFile) continue;
-        const oldPath = path.posix.join(modsPath, item.oldFile);
-        if (await remote.files.exists(oldPath)) {
-          const backupPath = path.posix.join(backupDir, item.oldFile);
-          await remote.files.copy(oldPath, backupPath);
-          await appendJobLog(job.id, logLines, `Backed up ${item.oldFile}`);
-        }
-      }
 
       report({ stage: "stop", message: `Stopping ${serverName}`, percent: 45 });
       await remote.power.stop();
@@ -243,13 +256,22 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           await remote.files.write(tmpPath, file.local);
           const uploaded = await remote.files.hash(tmpPath);
           if (uploaded.sha1 !== file.sha1) throw new Error(`${item.name}: uploaded file hash did not match.`);
+          // From this point the old file can be gone even if the rename below
+          // fails, so rollback must know that this item needs restoring.
+          applied.push(item);
           if (oldPath && await remote.files.exists(oldPath)) {
             await remote.files.remove(oldPath);
           }
           await remote.files.rename(tmpPath, filePath);
           await query("UPDATE sync_job_items SET status = 'done', sha1 = $2 WHERE job_id = $1 AND file_name = $3", [job.id, file.sha1, item.file]);
-          applied.push(item);
           await appendJobLog(job.id, logLines, `${item.action} ${item.file}`);
+        } else if (item.action === "remove") {
+          if (oldPath && await remote.files.exists(oldPath)) {
+            await remote.files.remove(oldPath);
+          }
+          await query("UPDATE sync_job_items SET status = 'done' WHERE job_id = $1 AND file_name = $2", [job.id, item.oldFile]);
+          applied.push(item);
+          await appendJobLog(job.id, logLines, `remove ${item.oldFile}`);
         } else if (item.action === "disable" || item.action === "enable") {
           if (!oldPath || !(await remote.files.exists(oldPath))) {
             throw new Error(`${item.name}: the file to ${item.action} is missing on the server.`);
@@ -326,14 +348,16 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           for (const item of [...applied].reverse()) {
             const filePath = path.posix.join(modsPath, item.file);
             const oldPath = item.oldFile ? path.posix.join(modsPath, item.oldFile) : "";
-            const backupPath = item.oldFile ? path.posix.join(backupDir, item.oldFile) : "";
             if (item.action === "add") {
               await remote.files.remove(filePath);
-            } else if (item.action === "replace") {
-              await remote.files.remove(filePath);
-              if (backupPath && await remote.files.exists(backupPath)) {
-                await remote.files.copy(backupPath, oldPath);
+            } else if (item.action === "replace" || item.action === "remove") {
+              if (item.action === "replace") await remote.files.remove(filePath);
+              if (!item.oldFile) continue;
+              if (!(await hasArchiveFile(target.id, job.id, item.oldFile))) {
+                if (item.action === "remove") continue;
+                throw new Error(`The archived copy of ${item.oldFile} is missing.`);
               }
+              await remote.files.write(oldPath, archivePath(target.id, job.id, item.oldFile));
             } else if (item.action === "disable" || item.action === "enable") {
               await remote.files.rename(filePath, oldPath);
             }
@@ -371,6 +395,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           });
           return { job, ok: false, rolledBack: true, restartedReady, error: err.message };
         } catch (rollbackErr) {
+          keepArchive = true;
           await appendJobLog(job.id, logLines, `ROLLBACK FAILED ${rollbackErr.message}`);
           await query(
             "UPDATE sync_jobs SET status = 'failed', result = $2::jsonb, finished_at = now() WHERE id = $1",
@@ -402,6 +427,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       return { job, ok: false, rolledBack: false, error: err.message };
     }
   } finally {
+    if (job && !keepArchive) await discardArchive(targetId, job.id).catch(() => {});
     if (remote) await remote.close().catch(() => {});
     await release();
   }

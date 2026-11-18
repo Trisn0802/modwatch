@@ -7,6 +7,7 @@ import sharp from "sharp";
 export const uploadsRoot = path.join(process.cwd(), "uploads");
 export const jarsRoot = path.join(uploadsRoot, "jars");
 export const exportsRoot = path.join(uploadsRoot, "exports");
+export const syncArchiveRoot = path.join(uploadsRoot, "sync-archive");
 
 function ensure(dir) {
   fs.mkdirSync(dir, { recursive: true });

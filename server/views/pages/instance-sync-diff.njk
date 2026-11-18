@@ -32,8 +32,10 @@
 {% if not summary %}
 <section class="panel"><div class="panel-body"><div class="empty-state"><div class="empty-inner"><span class="empty-icon">{{ icon('database') }}</span><p class="empty-title">No scan yet</p><p class="empty-text">{% if isAdmin %}Run a scan to list the server's mods folder and compare it with this instance.{% else %}Ask an admin to run a scan.{% endif %}</p></div></div></div></section>
 {% else %}
+{% set removeCount = summary.counts.remove or 0 %}
 <div class="import-summary" style="margin-bottom:16px">
   <div class="import-stat"><strong class="accent">{{ summary.counts.add + summary.counts.replace }}</strong>to add / replace</div>
+  {% if removeCount %}<div class="import-stat"><strong class="neg">{{ removeCount }}</strong>old version{% if removeCount != 1 %}s{% endif %} to remove</div>{% endif %}
   <div class="import-stat"><strong>{{ summary.counts.keep }}</strong>same</div>
   <div class="import-stat"><strong class="faint">{{ summary.counts.disable + summary.counts.enable }}</strong>disable / enable</div>
   <div class="import-stat"><strong class="faint">{{ summary.counts.extra }}</strong>extra on server</div>
@@ -45,27 +47,27 @@
 <div class="notice" style="margin-bottom:16px">{{ summary.warnings | join(' · ') }}</div>
 {% endif %}
 
-{% set changes = summary.counts.add + summary.counts.replace + summary.counts.disable + summary.counts.enable %}
+{% set changes = summary.counts.add + summary.counts.replace + removeCount + summary.counts.disable + summary.counts.enable %}
 {% if changes %}
 <section class="panel" style="margin-bottom:16px">
   <div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
     <div>
-      <p class="cell-main">{{ changes }} change{% if changes != 1 %}s{% endif %} can be applied</p>
-      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, backs up the old jars, replaces the selected files, starts the server and waits for ready. A failure rolls the files back.</p>
+      <p class="cell-main">{{ changes }} change{% if changes != 1 %}s{% endif %} can be applied{% if removeCount %} · {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %} deleted{% endif %}</p>
+      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, archives the old jars on ModWatch, writes the selected files, starts the server and waits for ready. A failure restores the archived jars. No mods_backup folder is written on the server.</p>
     </div>
     {% if isAdmin and powerReady %}
     <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/apply"
       style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"
       data-confirm-title="Apply server sync?"
       data-confirm-label="Apply and restart"
-      data-confirm="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %}, restart it and roll back if the server does not reach ready. Continue?"
-      data-confirm-restart="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %}, restart it and roll back if the server does not reach ready. Continue?"
-      data-confirm-only="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %} and leave it stopped. Restart it later to load the new files. Continue?"
+      data-confirm="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %}{% if removeCount %} (including deleting {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %}){% endif %}, restart it and roll back if the server does not reach ready. Continue?"
+      data-confirm-restart="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %}{% if removeCount %} (including deleting {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %}){% endif %}, restart it and roll back if the server does not reach ready. Continue?"
+      data-confirm-only="This will stop {{ target.name }}, apply {{ changes }} file change{% if changes != 1 %}s{% endif %}{% if removeCount %} (including deleting {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %}){% endif %} and leave it stopped. Restart it later to load the new files. Continue?"
       data-sync-apply
       data-progress-background
       data-progress-title="Applying sync to {{ target.name }}"
       data-progress-message="The job runs in the background; you can follow it here or on its job page."
-      data-progress-steps="Prepare local jars|Back up the old files|Stop the server|Upload and verify|Start the server|Wait for ready|Write the result"
+      data-progress-steps="Prepare local jars|Archive old jars on ModWatch|Stop the server|Write and verify|Start the server|Wait for ready|Write the result"
       data-progress-done-title="Sync complete"
       data-progress-done-label="Open the job">
       {% include "partials/csrf.njk" %}
@@ -81,7 +83,7 @@
 
 <section class="panel" data-facet-filter data-facet-target="#sync-diff-results" data-facet-empty="#sync-filter-empty" data-facet-noun="row">
   <div class="panel-head">
-    <div><h2 class="panel-title">Diff</h2><p class="panel-sub">Read-only until you apply; every file is backed up before it changes</p></div>
+    <div><h2 class="panel-title">Diff</h2><p class="panel-sub">Read-only until you apply; old jars are archived on ModWatch, not in a server backup folder</p></div>
   </div>
   <div class="toolbar">
     <div class="toolbar-left">
@@ -166,7 +168,7 @@
             {{ item.oldFile or item.file or 'missing' }}
             {% endif %}
           </td>
-          <td><span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% elif item.action == 'blocked' %}neg{% else %}muted{% endif %}">{{ item.action }}</span></td>
+          <td><span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% elif item.action == 'remove' or item.action == 'blocked' %}neg{% else %}muted{% endif %}">{{ item.action }}</span></td>
           <td class="hide-sm faint">{{ item.reason or '—' }}</td>
         </tr>
         {% endfor %}

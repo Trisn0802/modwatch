@@ -17,6 +17,7 @@ import { navStats, notificationHref } from "./queries.js";
 import { notificationFeed } from "./notify.js";
 import { cleanupPreviews } from "./import.js";
 import { cleanupClientChecks } from "./client-check.js";
+import { cleanupArchives } from "./sync/archive.js";
 import { getProjects } from "./sources/modrinth.js";
 import { startScheduler, schedulerState } from "./scheduler.js";
 import {
@@ -139,6 +140,7 @@ if (userCount[0].n === 0) {
 
 await cleanupPreviews(24 * 7).catch(() => {});
 await cleanupClientChecks(24 * 7).catch(() => {});
+await cleanupArchives(48).catch(() => {});
 
 const app = express();
 if (config.trustProxy) app.set("trust proxy", 1);

@@ -330,6 +330,10 @@ CREATE TABLE IF NOT EXISTS sync_targets (
 );
 CREATE INDEX IF NOT EXISTS sync_targets_instance_idx ON sync_targets (instance_id);
 
+ALTER TABLE sync_targets DROP CONSTRAINT IF EXISTS sync_targets_remove_policy_check;
+ALTER TABLE sync_targets ADD CONSTRAINT sync_targets_remove_policy_check
+  CHECK (remove_policy IN ('never','backup_then_remove','delete_old'));
+
 CREATE TABLE IF NOT EXISTS sync_remote_files (
   target_id  INTEGER NOT NULL REFERENCES sync_targets(id) ON DELETE CASCADE,
   path       TEXT NOT NULL,

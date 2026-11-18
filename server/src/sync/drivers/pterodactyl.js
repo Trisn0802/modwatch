@@ -181,6 +181,12 @@ export async function removeFile(connection, serverId, file) {
   }).catch(() => {});
 }
 
+export async function removeTree(connection, serverId, file) {
+  await request(connection, "POST", serverPath(connection, serverId, "/files/delete"), {
+    json: { root: parentOf(file), files: [path.posix.basename(file)] },
+  });
+}
+
 export async function existsFile(connection, serverId, file) {
   const parent = path.posix.dirname(String(file || ""));
   const entries = await listDir(connection, serverId, parent === "." ? "" : parent).catch(() => []);

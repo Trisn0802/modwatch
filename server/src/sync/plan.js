@@ -6,13 +6,40 @@ function remoteDisabled(name) {
   return /\.disabled$/i.test(String(name || ""));
 }
 
-export function buildPlan(desired, observed) {
+// Compare file names without their version and edition tokens so a CurseForge
+// project whose hash cannot be looked up still matches its own old jars. Only
+// tracked, available projects are candidates.
+function fileStem(name) {
+  return String(name || "")
+    .replace(/\.disabled$/i, "")
+    .replace(/\.(?:jar|zip)$/i, "")
+    .toLowerCase()
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\b(?:mc|minecraft)?\d[\w.+-]*/gi, " ")
+    .replace(/[^a-z]+/g, "");
+}
+
+export function removesOldVersions(policy) {
+  return policy === "delete_old" || policy === "backup_then_remove";
+}
+
+export function buildPlan(desired, observed, { removeOldVersions = false } = {}) {
   const items = [];
   const warnings = [];
   const used = new Set();
   const bySha1 = new Map();
   const byName = new Map();
   const byProject = new Map();
+  const desiredProjects = new Map();
+  const desiredStems = new Map();
+  for (const mod of desired) {
+    if (!mod.available) continue;
+    if (mod.project_id) desiredProjects.set(String(mod.project_id), mod);
+    const stem = fileStem(mod.file_name);
+    if (stem.length < 3) continue;
+    if (!desiredStems.has(stem)) desiredStems.set(stem, []);
+    desiredStems.get(stem).push(mod);
+  }
   for (const file of observed) {
     if (file.sha1) {
       if (!bySha1.has(file.sha1)) bySha1.set(file.sha1, []);
@@ -93,6 +120,24 @@ export function buildPlan(desired, observed) {
 
   for (const file of observed) {
     if (used.has(file.path)) continue;
+    let owner = null;
+    if (removeOldVersions) {
+      if (file.projectId) owner = desiredProjects.get(String(file.projectId)) || null;
+      if (!owner) {
+        const stem = fileStem(file.name);
+        const matches = stem.length >= 3 ? desiredStems.get(stem) : null;
+        if (matches?.length === 1) owner = matches[0];
+      }
+    }
+    if (owner) {
+      items.push({
+        modId: owner.id, name: owner.name, version: owner.installed_version || "", action: "remove",
+        file: file.name, oldFile: file.name, remotePath: file.path,
+        remoteSha1: file.sha1, remoteSize: file.size,
+        reason: `Old version of ${owner.name}`,
+      });
+      continue;
+    }
     items.push({
       modId: null, name: baseName(file.name), action: "extra",
       file: file.name, oldFile: file.name, remotePath: file.path,
@@ -101,7 +146,7 @@ export function buildPlan(desired, observed) {
     });
   }
 
-  const counts = { add: 0, replace: 0, disable: 0, enable: 0, keep: 0, extra: 0, blocked: 0 };
+  const counts = { add: 0, replace: 0, remove: 0, disable: 0, enable: 0, keep: 0, extra: 0, blocked: 0 };
   for (const item of items) counts[item.action] = (counts[item.action] || 0) + 1;
   if (!items.length) warnings.push("No jars matched either side.");
   return { items, counts, warnings };

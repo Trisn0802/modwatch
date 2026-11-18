@@ -5,7 +5,7 @@ import { query } from "../db.js";
 import { jarAbsolute } from "../uploads.js";
 import { decryptSecret } from "./crypto.js";
 import { lookupByHash } from "../sources/modrinth.js";
-import { buildPlan } from "./plan.js";
+import { buildPlan, removesOldVersions } from "./plan.js";
 import { createRemote } from "./remote.js";
 import * as pterodactyl from "./drivers/pterodactyl.js";
 import * as sftp from "./drivers/sftp.js";
@@ -152,7 +152,7 @@ export async function scanTarget(targetId, { onProgress } = {}) {
   report({ stage: "plan", message: "Building the diff", percent: 90 });
   const projectByHash = await mapProjects(observed);
   for (const file of observed) file.projectId = projectByHash.get(file.sha1) || null;
-  const plan = buildPlan(desired, observed);
+  const plan = buildPlan(desired, observed, { removeOldVersions: removesOldVersions(target.remove_policy) });
   const summary = {
     counts: plan.counts,
     warnings: plan.warnings,

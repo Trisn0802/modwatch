@@ -152,6 +152,10 @@ export async function removeRemote(client, connection, path) {
   await client.delete(remotePath(connection, path)).catch(() => {});
 }
 
+export async function removeTree(client, connection, path) {
+  await client.rmdir(remotePath(connection, path), true);
+}
+
 export async function hashRemote(client, connection, path) {
   return hashFile(client, remotePath(connection, path));
 }

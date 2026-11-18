@@ -7,6 +7,7 @@ import { decryptSecret, encryptSecret, syncKeyReady } from "../sync/crypto.js";
 import { createNotifications } from "../notify.js";
 import { scanTarget, syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForInstance, testSyncConnection } from "../sync/index.js";
 import { applyTarget, restartTarget } from "../sync/apply.js";
+import { deleteBackupFolders } from "../sync/backups.js";
 import { ampConfigured } from "../sync/drivers/amp.js";
 import { pterodactylConfigured } from "../sync/drivers/pterodactyl.js";
 import { normalizeFingerprint } from "../sync/drivers/sftp.js";
@@ -17,6 +18,18 @@ export const syncRouter = express.Router();
 function intParam(value, fallback = 0) {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function removePolicyValue(value) {
+  return value === "delete_old" || value === "backup_then_remove" ? value : "never";
+}
+
+function formatBytes(bytes) {
+  const number = Number(bytes) || 0;
+  if (number < 1024) return `${number} B`;
+  if (number < 1024 * 1024) return `${(number / 1024).toFixed(1)} KB`;
+  if (number < 1024 * 1024 * 1024) return `${(number / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(number / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 function connectionFields(body) {
@@ -207,7 +220,7 @@ syncRouter.post("/instances/:id/servers", requireAdmin, async (req, res, next) =
     const connectionId = intParam(req.body.connection_id);
     const remoteRef = String(req.body.remote_ref || "").trim();
     const modsPath = String(req.body.mods_path || "mods").trim() || "mods";
-    const removePolicy = req.body.remove_policy === "backup_then_remove" ? "backup_then_remove" : "never";
+    const removePolicy = removePolicyValue(req.body.remove_policy);
     const sides = [];
     if (req.body.side_both === "1") sides.push("both");
     if (req.body.side_server === "1") sides.push("server");
@@ -267,7 +280,7 @@ syncRouter.post("/instances/:id/servers/:targetId", requireAdmin, async (req, re
       [
         target.id, String(req.body.name || target.name).trim(), remoteRef,
         String(req.body.mods_path || target.mods_path).trim(),
-        sides, req.body.remove_policy === "backup_then_remove" ? "backup_then_remove" : "never",
+        sides, removePolicyValue(req.body.remove_policy),
         req.body.require_empty_server !== "0", intParam(req.body.start_timeout_seconds) || target.start_timeout_seconds,
         intParam(req.body.keep_backups) || target.keep_backups,
       ]
@@ -335,7 +348,11 @@ syncRouter.get("/instances/:id/servers/:targetId", async (req, res, next) => {
     const actionOptions = [...actionCounts.entries()]
       .map(([value, count]) => ({
         value,
-        label: value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, " "),
+        label: value === "remove"
+          ? "Remove old version"
+          : value === "extra"
+            ? "Extra on server"
+            : value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, " "),
         count,
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -356,6 +373,22 @@ syncRouter.get("/instances/:id/servers/:targetId", async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+syncRouter.post("/instances/:id/servers/:targetId/backups/delete", requireAdmin, async (req, res, next) => {
+  const instance = await instanceById(intParam(req.params.id)).catch(() => null);
+  if (!instance) return next();
+  try {
+    const target = await syncTargetById(intParam(req.params.targetId));
+    if (!target || target.instance_id !== instance.id) return next();
+    const result = await deleteBackupFolders(target.id);
+    flash(req, "ok", result.folders
+      ? `Deleted ${result.folders} backup folder${result.folders === 1 ? "" : "s"} (${formatBytes(result.bytes)}) from ${result.dir}.`
+      : `No backup folders were found in ${result.dir}.`);
+  } catch (err) {
+    flash(req, "error", err.message || "The backup folders could not be deleted.");
+  }
+  res.redirect(`/instances/${instance.id}/servers`);
 });
 
 syncRouter.post("/instances/:id/servers/:targetId/delete", requireAdmin, async (req, res, next) => {

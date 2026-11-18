@@ -40,7 +40,7 @@ blocked.
 _Avoid_: check, sync
 
 **Apply**:
-A scan plus backup, stop, upload, start, ready check and rollback if the
+A scan plus archive, stop, upload, start, ready check and rollback if the
 restored server cannot run.
 _Avoid_: sync, deploy, push
 
@@ -72,9 +72,17 @@ succeeded, rolled_back or failed.
 _Avoid_: run, task, operation
 
 **Rollback**:
-Restoring the files an apply replaced and restarting the previous set. It
-is a successful safety outcome, not the same thing as a failed apply.
+Restoring the jars an apply replaced or removed from the ModWatch archive and
+restarting the previous set. It is a successful safety outcome, not the same
+thing as a failed apply.
 _Avoid_: revert, undo, failure
+
+**Old version**:
+A jar on the server whose project is tracked in ModWatch but whose file is not
+the current version. A target that allows deleting old versions removes it on
+apply; its bytes are archived on ModWatch for the length of the job so rollback
+still has the previous file.
+_Avoid_: stale mod, duplicate mod
 
 **Side**:
 Where a project belongs: client only, server only, or both. Targets sync

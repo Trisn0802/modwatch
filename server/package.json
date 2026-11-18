@@ -11,6 +11,7 @@
     "start": "node src/app.js",
     "dev": "node --watch src/app.js",
     "seed:demo": "node src/seed-demo.js",
+    "test": "node --test test/*.test.js",
     "check": "node --check src/app.js && node --check src/scheduler.js && node --check src/import.js"
   },
   "dependencies": {

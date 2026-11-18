@@ -62,7 +62,7 @@
           <label for="target-remove">Remove policy</label>
           <select class="select" id="target-remove" name="remove_policy">
             <option value="never">Never remove</option>
-            <option value="backup_then_remove">Backup then remove</option>
+            <option value="delete_old">Delete old versions</option>
           </select>
         </div>
         <div class="field">
@@ -91,12 +91,13 @@
   <div class="panel-body">
     <div class="scope compact" style="margin-bottom:12px">
       <span class="scope-cell"><span class="scope-label">Sides</span><strong>{{ target.sides | join(', ') }}</strong></span>
-      <span class="scope-cell"><span class="scope-label">Remove</span><strong>{{ target.remove_policy | replace('_', ' ') }}</strong></span>
+      <span class="scope-cell"><span class="scope-label">Remove</span><strong>{% if target.remove_policy == 'never' %}Never{% else %}Delete old versions{% endif %}</strong></span>
       <span class="scope-cell"><span class="scope-label">Empty server</span><strong>{% if target.require_empty_server %}Required{% else %}Not required{% endif %}</strong></span>
     </div>
     {% if target.last_scan_summary %}
     <div class="import-summary" style="margin-bottom:12px">
       <div class="import-stat"><strong class="accent">{{ target.last_scan_summary.counts.add + target.last_scan_summary.counts.replace }}</strong>to write</div>
+      {% if target.last_scan_summary.counts.remove %}<div class="import-stat"><strong class="neg">{{ target.last_scan_summary.counts.remove }}</strong>old version{% if target.last_scan_summary.counts.remove != 1 %}s{% endif %}</div>{% endif %}
       <div class="import-stat"><strong>{{ target.last_scan_summary.counts.keep }}</strong>same</div>
       <div class="import-stat"><strong class="faint">{{ target.last_scan_summary.counts.extra }}</strong>extra on server</div>
       <div class="import-stat"><strong class="{% if target.last_scan_summary.counts.blocked %}warn{% endif %}">{{ target.last_scan_summary.counts.blocked }}</strong>blocked</div>
@@ -123,12 +124,16 @@
             <div class="field" data-target-ref {% if target.driver != 'pterodactyl' %}hidden{% endif %}><label for="ref-{{ target.id }}">Pterodactyl server UUID</label><input class="input" id="ref-{{ target.id }}" name="remote_ref" value="{{ target.remote_ref }}"></div>
             <div class="field"><label for="path-{{ target.id }}">Mods path</label><input class="input" id="path-{{ target.id }}" name="mods_path" value="{{ target.mods_path }}"></div>
             <div class="field"><label>Server sides</label><div class="row" style="gap:12px"><label class="check"><input type="checkbox" name="side_server" value="1" {% if target.sides | includes('server') %}checked{% endif %}><span>Server</span></label><label class="check"><input type="checkbox" name="side_both" value="1" {% if target.sides | includes('both') %}checked{% endif %}><span>Both</span></label></div></div>
-            <div class="field"><label for="remove-{{ target.id }}">Remove policy</label><select class="select" id="remove-{{ target.id }}" name="remove_policy"><option value="never" {% if target.remove_policy == 'never' %}selected{% endif %}>Never remove</option><option value="backup_then_remove" {% if target.remove_policy == 'backup_then_remove' %}selected{% endif %}>Backup then remove</option></select></div>
+            <div class="field"><label for="remove-{{ target.id }}">Remove policy</label><select class="select" id="remove-{{ target.id }}" name="remove_policy"><option value="never" {% if target.remove_policy == 'never' %}selected{% endif %}>Never remove</option><option value="delete_old" {% if target.remove_policy != 'never' %}selected{% endif %}>Delete old versions</option></select><p class="hint">Old jars are stored on ModWatch for the job and deleted from the server. Untracked extras are left alone.</p></div>
             <div class="field"><label class="check"><input type="checkbox" name="require_empty_server" value="1" {% if target.require_empty_server %}checked{% endif %}><span>Require empty server before apply</span></label></div>
             <button class="btn primary" type="submit">Save target</button>
           </form>
         </div>
       </details>
+      <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/backups/delete" data-confirm-title="Delete backup folders?" data-confirm-label="Delete backups" data-confirm="Delete every mods_backup folder on {{ target.name }}? The live mods folder is not touched.">
+        {% include "partials/csrf.njk" %}
+        <button class="btn sm" type="submit">{{ icon('trash') }} Clean backups</button>
+      </form>
       <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/delete" data-confirm-title="Remove target?" data-confirm-label="Remove" data-confirm="Remove {{ target.name }} from this instance? The server files are not touched.">
         {% include "partials/csrf.njk" %}
         <button class="btn sm danger" type="submit">{{ icon('trash') }} Remove</button>
