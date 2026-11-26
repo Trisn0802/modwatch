@@ -106,23 +106,34 @@ export async function lookupByHash() {
   return new Map();
 }
 
-function normalizeFile(file, projectId) {
+function hashValue(file, algo) {
+  return (file.hashes || []).find((hash) => hash?.algo === algo && hash.value)?.value || null;
+}
+
+function versionFromName(display) {
+  const match = String(display || "").split(" - ")[0].match(/v?(\d+(?:\.\d+)+(?:[-+][A-Za-z0-9.-]+)?)/);
+  return match ? match[1] : String(display || "");
+}
+
+function normalizeFile(file, projectId, kind = "mod") {
+  const type = normalizeKind(kind);
+  const versions = Array.isArray(file.gameVersions) ? file.gameVersions : [];
   return {
     source: "curseforge",
     project_id: String(projectId),
     version_id: String(file.id),
-    version: file.displayName,
+    version: versionFromName(file.displayName),
     name: file.displayName,
     channel: file.releaseType === 1 ? "release" : file.releaseType === 2 ? "beta" : "alpha",
-    mc_versions: file.gameVersions || [],
-    loaders: [],
+    mc_versions: versions.filter((token) => /^\d+(?:\.\d+)+$/.test(String(token))),
+    loaders: [...new Set(versions.map((token) => LOADER_NAME[String(token).toLowerCase()]).filter(Boolean))],
     published_at: file.fileDate,
     changelog_url: "",
-    download_page_url: `https://www.curseforge.com/minecraft/mc-mods/project/${projectId}/files`,
-    download_url: "",
+    download_page_url: `https://www.curseforge.com/minecraft/${CF_PATH[type]}/${projectId}/files`,
+    download_url: file.downloadUrl || "",
     file_name: file.fileName || "",
     file_size: file.fileLength || null,
-    file_sha1: null,
+    file_sha1: hashValue(file, 1),
     file_sha512: null,
     raw: file,
   };
@@ -135,9 +146,9 @@ function forgeCdnUrl(id, name) {
 }
 
 function normalizeWidgetFile(file, projectId) {
-  const tokens = Array.isArray(file.versions) ? file.versions : [];
-  const mc = tokens.filter((token) => /^\d+(?:\.\d+)+$/.test(String(token)));
-  const loaders = tokens
+  const versions = Array.isArray(file.versions) ? file.versions : [];
+  const mc = versions.filter((token) => /^\d+(?:\.\d+)+$/.test(String(token)));
+  const loaders = versions
     .map((token) => LOADER_NAME[String(token).toLowerCase()])
     .filter(Boolean);
   const channel = ["release", "beta", "alpha"].includes(file.type) ? file.type : "alpha";
@@ -173,7 +184,7 @@ export async function listVersions(projectId, { mcVersion, loader, channels = ["
     const url = `${API}/mods/${encodeURIComponent(projectId)}/files?${params}`;
     const data = await cached(`cf:files:${url}`, 5 * 60_000, () => requestJson(url, { headers: headers() }));
     return (data.data || [])
-      .map((f) => normalizeFile(f, projectId))
+      .map((f) => normalizeFile(f, projectId, type))
       .filter((v) => channels.includes(v.channel))
       .sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
   }
