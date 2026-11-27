@@ -23,7 +23,7 @@ import { receivePackUpload } from "../pack-upload.js";
 import { createImportRequest } from "../import-requests.js";
 import { createNotifications } from "../notify.js";
 import { failProgress, finishProgress, isProgressOp, publishProgress } from "../progress.js";
-import { getPublishPreview, parseProjectInput, publishBlockedReason, publishToModrinth } from "../modrinth-publish.js";
+import { getPublishPreview, isValidVersionNumber, parseProjectInput, publishBlockedReason, publishToModrinth } from "../modrinth-publish.js";
 
 export const instancesRouter = express.Router();
 
@@ -737,6 +737,12 @@ instancesRouter.post("/instances/:id/modrinth/publish", async (req, res, next) =
     const includeFiles = req.body.include_files === "1";
     if (!versionNumber) {
       const message = "Enter a version number.";
+      if (json) return res.status(400).json({ ok: false, error: message });
+      flash(req, "error", message);
+      return res.redirect(`/instances/${instance.id}#modrinth`);
+    }
+    if (!isValidVersionNumber(versionNumber)) {
+      const message = "Use a version number with letters, numbers, dots, dashes or plus signs.";
       if (json) return res.status(400).json({ ok: false, error: message });
       flash(req, "error", message);
       return res.redirect(`/instances/${instance.id}#modrinth`);

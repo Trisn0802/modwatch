@@ -5,6 +5,7 @@ import {
   buildVersionPayload,
   changelogFromSnapshot,
   defaultVersionNumber,
+  isValidVersionNumber,
   parseProjectInput,
   snapshotMods,
 } from "../src/modrinth-publish.js";
@@ -13,6 +14,13 @@ test("parses a Modrinth project URL or a bare ID", () => {
   assert.deepEqual(parseProjectInput("https://modrinth.com/modpack/gugu-gaga"), { id: "gugu-gaga", slug: "gugu-gaga" });
   assert.deepEqual(parseProjectInput("AABBCCDD"), { id: "AABBCCDD", slug: null });
   assert.deepEqual(parseProjectInput(""), { id: null, slug: null });
+});
+
+test("rejects a version number with spaces or slashes", () => {
+  assert.equal(isValidVersionNumber("1.4.0"), true);
+  assert.equal(isValidVersionNumber("1.4.0-rc1+build"), true);
+  assert.equal(isValidVersionNumber("1.4.0 test"), false);
+  assert.equal(isValidVersionNumber("../1.4.0"), false);
 });
 
 test("suggests the pack version once, then adds a time suffix", () => {

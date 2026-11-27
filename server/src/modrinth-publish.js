@@ -193,6 +193,10 @@ function apiError(status, body) {
   return body?.description || body?.error || `Modrinth returned ${status}.`;
 }
 
+export function isValidVersionNumber(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(String(value || "").trim());
+}
+
 export function publishBlockedReason(instance) {
   if (!config.modrinthReady) return "Set MODRINTH_TOKEN in .env before publishing.";
   if (!instance.modrinth_project_id) return "Add a Modrinth project ID or slug in Edit instance.";
@@ -207,6 +211,9 @@ export async function publishToModrinth(instance, { versionNumber, changelog, in
 
   const version = String(versionNumber || "").trim();
   if (!version) throw new Error("Enter a version number.");
+  if (!isValidVersionNumber(version)) {
+    throw new Error("Use a version number with letters, numbers, dots, dashes or plus signs.");
+  }
   if (version === instance.modrinth_version_number) {
     throw new Error("That version number is already the last published version. Use a new one.");
   }

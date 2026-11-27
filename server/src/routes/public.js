@@ -18,7 +18,9 @@ publicRouter.get("/s/:token([a-f0-9]{16})", async (req, res, next) => {
     const overview = await shareOverview(instance);
     const view = req.query.view === "updates" ? "updates" : "all";
     const shareUrl = `${res.locals.baseUrl}/s/${instance.share_token}`;
-    const modrinthRef = instance.modrinth_project_slug || instance.modrinth_project_id || "";
+    const modrinthRef = instance.modrinth_version_id
+      ? (instance.modrinth_project_slug || instance.modrinth_project_id || "")
+      : "";
     res.render("pages/share.njk", {
       page: "share",
       title: instance.pack_name || instance.name,
