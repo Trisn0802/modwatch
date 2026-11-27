@@ -10,3 +10,5 @@ server/uploads/tmp/
 RuangAset/
 skills-lock.json
 node_modules/
+
+*.bak-*
