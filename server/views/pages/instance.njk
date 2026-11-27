@@ -136,6 +136,45 @@
   </a>
 </section>
 
+{% if modrinth %}
+<section class="panel section-gap" id="modrinth">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title">Modrinth updates</h2>
+      <p class="panel-sub">Publish .mrpack versions to an unlisted Modrinth project</p>
+    </div>
+    {% if modrinth.ready %}
+    <span class="pill pos"><span class="dot"></span>Ready</span>
+    {% else %}
+    <span class="pill warn"><span class="dot"></span>Setup needed</span>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    {% if not modrinth.projectRef %}
+    <p class="faint" style="font-size:12px;line-height:1.6">Add a Modrinth modpack project ID or URL in <a href="/instances/{{ instance.id }}/edit">Edit instance</a> to publish updates.</p>
+    {% else %}
+    <div class="kv">
+      <div class="kv-row"><span class="kv-label">Project</span><span class="kv-value"><a href="{{ modrinth.projectUrl }}" target="_blank" rel="noopener">{{ modrinth.projectSlug or modrinth.projectRef }}</a></span></div>
+      <div class="kv-row"><span class="kv-label">Last published</span><span class="kv-value">{% if modrinth.lastVersion %}<a href="{{ modrinth.lastVersionUrl }}" target="_blank" rel="noopener">{{ modrinth.lastVersion }}</a> · {{ modrinth.publishedAt | relative }}{% else %}Not published yet{% endif %}</span></div>
+      <div class="kv-row"><span class="kv-label">Tracked files</span><span class="kv-value">{{ modrinth.modCount }}{% if modrinth.external.length %} · {{ modrinth.external.length }} override{% if modrinth.external.length != 1 %}s{% endif %}{% endif %}</span></div>
+    </div>
+    {% if modrinth.warnings.length %}
+    <div class="notice" style="margin-top:14px">
+      <strong>Before publishing.</strong>
+      <ul class="modrinth-warnings">
+        {% for warning in modrinth.warnings %}<li>{{ warning }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn primary" type="button" data-modrinth-open {% if not modrinth.ready %}disabled{% endif %}>Publish update</button>
+      <a class="btn" href="{{ modrinth.projectUrl }}" target="_blank" rel="noopener">Open on Modrinth</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
 <section class="panel section-gap">
   <nav class="tabs" aria-label="Project filters">
     {% for tab in statusTabs %}
@@ -422,4 +461,9 @@
 </section>
 
 {% include "partials/unknown-modal.njk" %}
+{% if modrinth %}{% include "partials/modrinth-publish-modal.njk" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if modrinth %}<script src="/assets/js/modrinth-publish.js?v={{ assetVersion }}"></script>{% endif %}
 {% endblock %}

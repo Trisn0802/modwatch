@@ -35,6 +35,12 @@ ALTER TABLE instances ADD COLUMN IF NOT EXISTS share_token TEXT;
 ALTER TABLE instances ADD COLUMN IF NOT EXISTS share_created_at TIMESTAMPTZ;
 ALTER TABLE instances ADD COLUMN IF NOT EXISTS telegram_updates BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE instances ADD COLUMN IF NOT EXISTS config_public BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_project_id TEXT;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_project_slug TEXT;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_version_id TEXT;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_version_number TEXT;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_published_at TIMESTAMPTZ;
+ALTER TABLE instances ADD COLUMN IF NOT EXISTS modrinth_snapshot JSONB;
 CREATE UNIQUE INDEX IF NOT EXISTS instances_share_token_uq ON instances (share_token) WHERE share_token IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS imports (

@@ -20,10 +20,13 @@
       </div>
     </div>
     <div class="share-actions">
-      <a class="btn primary" href="/s/{{ instance.share_token }}/export" data-download>{{ icon('download') }} Download .mrpack</a>
+      {% if modrinthUrl %}
+      <a class="btn primary" href="{{ modrinthUrl }}" target="_blank" rel="noopener">{{ icon('link') }} Install from Modrinth</a>
+      {% endif %}
+      <a class="btn{% if not modrinthUrl %} primary{% endif %}" href="/s/{{ instance.share_token }}/export" data-download>{{ icon('download') }} Download .mrpack</a>
       <button class="btn" type="button" data-copy="{{ shareUrl }}">{{ icon('link') }} Copy share link</button>
     </div>
-    <p class="share-note">The .mrpack is generated from the tracked versions. Import it in Modrinth App, Prism, ATLauncher or any launcher that accepts .mrpack. The .zip keeps the raw files, grouped by kind.</p>
+    <p class="share-note">{% if modrinthUrl %}Install the Modrinth project once and the app will offer updates after each publish. {% endif %}The .mrpack is generated from the tracked versions. Import it in Modrinth App, Prism, ATLauncher or any launcher that accepts .mrpack. The .zip keeps the raw files, grouped by kind.</p>
   </div>
   <aside class="share-summary">
     <div class="share-summary-row">

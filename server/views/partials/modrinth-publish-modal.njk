@@ -1,0 +1,45 @@
+{% from "partials/icon.njk" import icon %}
+<dialog class="confirm-modal modrinth-modal" id="modrinth-modal" aria-labelledby="modrinth-title">
+  <form method="post" action="/instances/{{ instance.id }}/modrinth/publish" data-modrinth-form>
+    {% include "partials/csrf.njk" %}
+    <input type="hidden" name="progress_op" value="">
+    <div class="dialog-head">
+      <div>
+        <p class="confirm-kicker">Modrinth</p>
+        <h2 class="dialog-title" id="modrinth-title">Publish update</h2>
+        <p class="dialog-sub">{{ modrinth.projectSlug or modrinth.projectRef }}</p>
+      </div>
+      <button class="icon-btn" type="button" data-modrinth-close aria-label="Close publish dialog">{{ icon('close') }}</button>
+    </div>
+    <div class="dialog-body confirm-body">
+      <div class="field">
+        <label for="modrinth-version">Version number</label>
+        <input id="modrinth-version" name="version_number" type="text" value="{{ modrinth.suggestedVersion }}" required>
+        <p class="hint">Must be new on this project. Players see this number in Modrinth App.</p>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <label for="modrinth-changelog">Changelog</label>
+        <textarea id="modrinth-changelog" name="changelog" rows="7">{{ modrinth.changelog }}</textarea>
+      </div>
+      {% if modrinth.canIncludeFiles %}
+      <label class="check" style="margin-top:12px"><input type="checkbox" name="include_files" value="1" checked><span>Include config files</span></label>
+      <p class="hint">Uses the stored instance files. Leave off to publish mods only.</p>
+      {% endif %}
+      {% if modrinth.warnings.length %}
+      <div class="notice" style="margin-top:14px">
+        <strong>Heads up.</strong>
+        <ul class="modrinth-warnings">
+          {% for warning in modrinth.warnings %}<li>{{ warning }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% for note in modrinth.notes %}<p class="hint" style="margin-top:10px">{{ note }}</p>{% endfor %}
+      <p class="hint" style="margin-top:10px">After publishing, players who installed the project from Modrinth see the update in the app. The share link and .mrpack download stay available.</p>
+      <p class="confirm-error" data-modrinth-error role="alert" hidden></p>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" type="button" data-modrinth-close>Cancel</button>
+      <button class="btn primary" type="submit">Publish to Modrinth</button>
+    </div>
+  </form>
+</dialog>

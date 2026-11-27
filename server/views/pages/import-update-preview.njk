@@ -30,7 +30,7 @@
 </div>
 
 <form id="update-form" method="post"
-  action="{% if reviewRequest %}/approvals/imports/{{ reviewRequest.id }}/approve{% else %}/instances/{{ instance.id }}/import/{{ token }}/apply{% endif %}"
+  action="{% if reviewRequest %}/approvals/imports/{{ reviewRequest.id }}/approve{% else %}/instances/{{ instance.id }}/import/{{ previewHandle }}/apply{% endif %}"
   data-progress-title="{% if reviewRequest %}Approving the update{% elif isAdmin %}Applying the update{% else %}Sending the update{% endif %}"
   data-progress-message="{% if isAdmin or reviewRequest %}Replacing the selected project files, storing the selected pack files and rechecking each project.{% else %}Sending the comparison and your selections to an admin. Nothing is written before approval.{% endif %}"
   data-progress-steps="{% if isAdmin or reviewRequest %}Download the selected files|Replace stored projects|Store pack files|Recheck project status|Build the result{% else %}Package the comparison|Notify the admins|Wait for approval{% endif %}"
@@ -189,7 +189,7 @@
             data-progress-done-title="Update rejected"
             data-progress-done-label="Back to approvals">Reject update</button>
           {% else %}
-          <button class="btn ghost" type="submit" formaction="/instances/{{ instance.id }}/import/{{ token }}/cancel" formnovalidate
+          <button class="btn ghost" type="submit" formaction="/instances/{{ instance.id }}/import/{{ previewHandle }}/cancel" formnovalidate
             data-progress-title="Cancelling the update"
             data-progress-message="Discarding the preview. Nothing will be written."
             data-progress-steps="Discard the preview|Return to the instance"

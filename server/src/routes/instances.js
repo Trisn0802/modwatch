@@ -23,6 +23,7 @@ import { receivePackUpload } from "../pack-upload.js";
 import { createImportRequest } from "../import-requests.js";
 import { createNotifications } from "../notify.js";
 import { failProgress, finishProgress, isProgressOp, publishProgress } from "../progress.js";
+import { getPublishPreview, parseProjectInput, publishBlockedReason, publishToModrinth } from "../modrinth-publish.js";
 
 export const instancesRouter = express.Router();
 
@@ -126,10 +127,11 @@ instancesRouter.post("/instances", async (req, res, next) => {
       });
     }
     const configPublic = req.session.user.role === "admin" && req.body.config_public === "1";
+    const modrinthProject = req.session.user.role === "admin" ? parseProjectInput(req.body.modrinth_project) : { id: null, slug: null };
     const { rows } = await query(
-      `INSERT INTO instances (name, mc_version, loader, loader_version, pack_version, notes, image_path, created_by, config_public)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [name, mcVersion, loader, loaderVersion, packVersion, notes, imagePath, req.session.user.id, configPublic]
+      `INSERT INTO instances (name, mc_version, loader, loader_version, pack_version, notes, image_path, created_by, config_public, modrinth_project_id, modrinth_project_slug)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [name, mcVersion, loader, loaderVersion, packVersion, notes, imagePath, req.session.user.id, configPublic, modrinthProject.id, modrinthProject.slug]
     );
     await logActivity({
       userId: req.session.user.id, action: "instance_created",
@@ -148,6 +150,7 @@ instancesRouter.get("/instances/:id", async (req, res, next) => {
     if (!instance) return next();
     const stats = await instanceStats(instance.id);
     const unknown = await unknownMods(instance.id);
+    const modrinth = req.session.user.role === "admin" ? await getPublishPreview(instance) : null;
     const status = ["all", "updates", "unknown", "manual", "errors", "ignored"].includes(req.query.status)
       ? req.query.status
       : "all";
@@ -243,6 +246,7 @@ instancesRouter.get("/instances/:id", async (req, res, next) => {
       instance,
       stats,
       unknown,
+      modrinth,
       mods,
       total,
       pages,
@@ -443,7 +447,7 @@ instancesRouter.get("/instances/:id/import/:token", async (req, res, next) => {
       instance,
       preview,
       diff: preview.diff,
-      token: req.params.token,
+      previewHandle: req.params.token,
       reviewRequest: null,
       isAdmin: req.session.user.role === "admin",
       selectedProjects: {},
@@ -601,12 +605,25 @@ instancesRouter.post("/instances/:id", async (req, res, next) => {
     const configPublic = req.session.user.role === "admin"
       ? req.body.config_public === "1"
       : instance.config_public;
+    const modrinthProject = req.session.user.role === "admin"
+      ? parseProjectInput(req.body.modrinth_project)
+      : { id: instance.modrinth_project_id, slug: instance.modrinth_project_slug };
+    const projectChanged = modrinthProject.id !== (instance.modrinth_project_id || null);
+    const projectSlug = modrinthProject.slug || (projectChanged ? null : instance.modrinth_project_slug);
     await query(
       `UPDATE instances SET name = $1, mc_version = $2, loader = $3, loader_version = $4,
          pack_version = $5, notes = $6, image_path = $7, telegram_updates = $8,
-         config_public = $9 WHERE id = $10`,
-      [name, mcVersion, loader, loaderVersion, packVersion, notes, imagePath, telegramUpdates, configPublic, instance.id]
+         config_public = $9, modrinth_project_id = $10, modrinth_project_slug = $11
+       WHERE id = $12`,
+      [name, mcVersion, loader, loaderVersion, packVersion, notes, imagePath, telegramUpdates, configPublic, modrinthProject.id, projectSlug, instance.id]
     );
+    if (projectChanged) {
+      await query(
+        `UPDATE instances SET modrinth_version_id = NULL, modrinth_version_number = NULL,
+           modrinth_published_at = NULL, modrinth_snapshot = NULL WHERE id = $1`,
+        [instance.id]
+      );
+    }
     await logActivity({
       userId: req.session.user.id, action: "instance_updated",
       subjectType: "instance", subjectId: instance.id, meta: { name, mcVersion, loader },
@@ -675,13 +692,13 @@ instancesRouter.post("/instances/:id/share", async (req, res, next) => {
     }
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
-    const token = instance.share_token || crypto.randomBytes(8).toString("hex");
-    await query("UPDATE instances SET share_token = $2, share_created_at = COALESCE(share_created_at, now()) WHERE id = $1", [instance.id, token]);
+    const shareCode = instance.share_token || crypto.randomBytes(8).toString("hex");
+    await query("UPDATE instances SET share_token = $2, share_created_at = COALESCE(share_created_at, now()) WHERE id = $1", [instance.id, shareCode]);
     await logActivity({
       userId: req.session.user.id, action: "instance_updated", subjectType: "instance",
       subjectId: instance.id, meta: { name: instance.name, share: true },
     });
-    res.redirect(`/s/${token}`);
+    res.redirect(`/s/${shareCode}`);
   } catch (err) {
     next(err);
   }
@@ -700,6 +717,82 @@ instancesRouter.post("/instances/:id/share/revoke", async (req, res, next) => {
     res.redirect(`/instances/${instance.id}`);
   } catch (err) {
     next(err);
+  }
+});
+
+instancesRouter.post("/instances/:id/modrinth/publish", async (req, res, next) => {
+  const json = req.get("X-Requested-With") === "fetch";
+  try {
+    if (req.session.user.role !== "admin") {
+      const message = "Only an admin can publish to Modrinth.";
+      if (json) return res.status(403).json({ ok: false, error: message });
+      flash(req, "error", message);
+      return res.redirect(`/instances/${intParam(req.params.id)}`);
+    }
+    const instance = await instanceById(intParam(req.params.id));
+    if (!instance) return next();
+    const op = isProgressOp(req.body.progress_op) ? req.body.progress_op : "";
+    const versionNumber = String(req.body.version_number || "").trim();
+    const changelog = String(req.body.changelog || "").trim();
+    const includeFiles = req.body.include_files === "1";
+    if (!versionNumber) {
+      const message = "Enter a version number.";
+      if (json) return res.status(400).json({ ok: false, error: message });
+      flash(req, "error", message);
+      return res.redirect(`/instances/${instance.id}#modrinth`);
+    }
+    const blocked = publishBlockedReason(instance);
+    if (blocked) {
+      if (json) return res.status(400).json({ ok: false, error: blocked });
+      flash(req, "error", blocked);
+      return res.redirect(`/instances/${instance.id}#modrinth`);
+    }
+
+    if (json && op) {
+      res.status(202).json({ ok: true, op });
+      setImmediate(() => {
+        publishToModrinth(instance, {
+          versionNumber,
+          changelog,
+          includeFiles,
+          userId: req.session.user.id,
+          onProgress: (event) => publishProgress(op, event),
+        })
+          .then((result) => {
+            logActivity({
+              userId: req.session.user.id,
+              action: "instance_updated",
+              subjectType: "instance",
+              subjectId: instance.id,
+              meta: { name: instance.name, modrinth: true, version: result.version?.version_number || versionNumber },
+            }).catch(() => {});
+          })
+          .catch((err) => {
+            failProgress(op, err.message || "The publish did not complete.");
+          });
+      });
+      return;
+    }
+
+    const result = await publishToModrinth(instance, {
+      versionNumber,
+      changelog,
+      includeFiles,
+      userId: req.session.user.id,
+    });
+    await logActivity({
+      userId: req.session.user.id,
+      action: "instance_updated",
+      subjectType: "instance",
+      subjectId: instance.id,
+      meta: { name: instance.name, modrinth: true, version: result.version?.version_number || versionNumber },
+    });
+    flash(req, "ok", `Published ${result.version?.version_number || versionNumber} to Modrinth.`);
+    res.redirect(`/instances/${instance.id}`);
+  } catch (err) {
+    if (json) return res.status(400).json({ ok: false, error: err.message });
+    flash(req, "error", err.message);
+    res.redirect(`/instances/${intParam(req.params.id)}#modrinth`);
   }
 });
 

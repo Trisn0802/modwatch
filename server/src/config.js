@@ -32,6 +32,7 @@ export const config = {
   maxUploadMb: Math.max(1, numberEnv(process.env.MAX_UPLOAD_MB, 100)),
   syncSecretKey: String(process.env.SYNC_SECRET_KEY || "").trim(),
   curseforgeApiKey: process.env.CURSEFORGE_API_KEY || "",
+  modrinthToken: process.env.MODRINTH_TOKEN || "",
   githubToken: process.env.GITHUB_TOKEN || "",
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",
   telegramChatId: process.env.TELEGRAM_CHAT_ID || "",
@@ -58,5 +59,8 @@ export const config = {
   },
   get curseforgeFallback() {
     return true;
+  },
+  get modrinthReady() {
+    return Boolean(this.modrinthToken);
   },
 };

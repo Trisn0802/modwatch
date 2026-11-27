@@ -23,6 +23,7 @@ Built with Node 22, Express, Nunjucks and PostgreSQL 16. Ships as a two-service 
 - **Download and update.** Update one project or every waiting project: ModWatch downloads the latest allowed file to the uploads volume, moves the installed baseline, then checks again to confirm the new version is really current. Mods keep `.jar`, resource packs, data packs and shaders use `.zip`. Download and update controls are green; a source failure is marked with a red badge.
 - **Monthly activity.** The dashboard plots updates found and downloaded mods for the last 12 months as an animated two-line chart, with the 12-month totals beside it.
 - **Export and share.** Admins generate a `.mrpack` from the tracked versions; non-mod files are written as overrides under `overrides/resourcepacks/`, `overrides/datapacks/` and `overrides/shaderpacks/`. Index entries carry both SHA-1 and SHA-512, since Modrinth App rejects a download entry that has only SHA-1; a Modrinth version without both hashes is bundled as an override instead. The raw ZIP groups files by kind (`mods/`, `resourcepacks/`, `datapacks/`, `shaderpacks/`), keeps disabled files with `.disabled`, and includes a README plus `modwatch-download.json` manifest. Source menus only scope the contents. Creating a share link opens the public page directly. A public `/s/<token>` page shows the scope and top updates, filters by kind/source, serves a 1200×630 OG image with the pack art and real mod icons, and lets anyone download the whole pack, one file selection, or a checked selection without an account. Stored config and pack files stay private to signed-in members; an admin can opt a single instance into including them in public downloads with the “Include config files in public downloads” switch.
+- **Modrinth publishing.** Link an unlisted Modrinth modpack project to an instance and publish a new `.mrpack` version from the instance page. Players install the project once in Modrinth App and receive update prompts after each publish. Publishing is manual, uses `MODRINTH_TOKEN` with the `VERSION_CREATE` scope, and shows the generated changelog plus external-file warnings before upload.
 - **Visible long writes.** Uploads, imports, project resolution and version tracking open a progress dialog with a real server-sent event log and a percentage, while a thin green bar at the top of the page shows that a request is running.
 - **Server sync with safety rails.** Add an SFTP/AMP or Pterodactyl connection under Settings → Sync, then bind one or more servers to an instance from its Servers page. The Pterodactyl driver uses the panel's client API for power, files and logs, so no SFTP port is required. A scan hashes the remote jars, matches them by SHA-1, then by Modrinth project, then by file name, and shows add, replace, enable, disable, keep and extra-on-server rows. **Apply** rescans, refuses more than 50 changes or a non-empty server when that guard is on, downloads every new jar first, backs up the files it will touch to `mods_backup/<job>`, stops the Minecraft app through the AMP instance API, uploads to `.modwatch-tmp`, verifies SHA-1, renames, starts the server and waits for the new `Done (` marker. A startup failure, a crash after ready, or a server that stops listening rolls the files back and restarts the previous set. Credentials are encrypted with AES-256-GCM via `SYNC_SECRET_KEY`; the host key is pinned on first test. Members see the diff read-only.
 - **Filters and themes.** Modrinth-style checkbox popovers filter the instance and public share tables by kind and source, with removable chips for every active filter. OLED, Dark, Light or follow the system, chosen from a compact popover and applied before first paint.
@@ -127,6 +128,7 @@ All runtime settings live in `.env`. Compose passes only the variables declared 
 | `MAX_UPLOAD_MB` | `100` | `.mrpack` upload limit |
 | `APP_VERSION` | `1.0` | Version label in the UI |
 | `CURSEFORGE_API_KEY` | empty | Official CurseForge API; without it ModWatch uses the public metadata fallback |
+| `MODRINTH_TOKEN` | empty | Personal access token with `VERSION_CREATE` for publishing modpack versions |
 | `GITHUB_TOKEN` | empty | Raises GitHub API limits |
 | `WEBHOOK_URL` | empty | MyWebhook endpoint used for delivery |
 | `PUSHER_APP_ID` | empty | Pusher Channels app id for realtime refresh |
@@ -147,6 +149,20 @@ The scheduler honours the last finished check on restart. A database with no com
 - **Manual** entries never call an API. They stay in the Manual filter and are useful for private or patched jars.
 
 Unknown files can be linked to a Modrinth, CurseForge or GitHub project URL. The CurseForge fallback downloads the matching jar into the uploads volume so exports stay complete.
+
+### Modrinth publishing
+
+ModWatch can publish an instance as a new version of an unlisted Modrinth modpack project. Players install the project once in Modrinth App; after that the app shows an update whenever ModWatch publishes.
+
+1. Create an unlisted modpack project on Modrinth, or use an existing one. The project must have `project_type: modpack`.
+2. Create a personal access token with `VERSION_CREATE` at **Modrinth → Settings → Applications**.
+3. Put the token in `.env` as `MODRINTH_TOKEN` and restart ModWatch.
+4. Open **Instance → Edit instance** and paste the project ID or URL into **Modrinth project**.
+5. On the instance page, open **Publish update**, review the generated changelog and warnings, then publish.
+
+The publish is manual. ModWatch builds the `.mrpack`, uploads it with `POST /v2/version`, and records the published version plus a snapshot for the next changelog. Config files are included only when **Include config files in public downloads** is on.
+
+Files that are not Modrinth downloads are bundled as overrides. For those, Modrinth withholds the version until the project's **Permissions** page has a licence or permission entry. Gugu Gaga currently has two such files, God Wand and Luxium.
 
 ### Server sync (AMP or Pterodactyl)
 

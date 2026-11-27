@@ -88,6 +88,11 @@
             <label class="check"><input type="checkbox" name="config_public" value="1" {% if instance.config_public %}checked{% endif %}><span>Include config files in public downloads</span></label>
             <p class="hint">Off by default. When on, anyone with the share link can download the stored config and pack files inside the public .mrpack and ZIP. Leave it off if those files contain addresses, keys or player data.</p>
           </div>
+          <div class="field full">
+            <label for="modrinth_project">Modrinth project</label>
+            <input id="modrinth_project" name="modrinth_project" type="text" value="{{ instance.modrinth_project_id or instance.modrinth_project or '' }}" placeholder="https://modrinth.com/modpack/gugu-gaga or project ID">
+            <p class="hint">Optional. Paste an unlisted modpack project ID or URL. Publishing becomes available on the instance page after <code>MODRINTH_TOKEN</code> is set in <code>.env</code>.</p>
+          </div>
           {% endif %}
         </div>
         <div class="form-actions">
