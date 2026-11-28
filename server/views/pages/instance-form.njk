@@ -6,7 +6,7 @@
 <a class="backlink" href="{% if instance and instance.id %}/instances/{{ instance.id }}{% else %}/instances{% endif %}">{{ icon('arrow-left') }} {% if instance and instance.id %}{{ instance.name }}{% else %}Instances{% endif %}</a>
 
 <div hidden data-icon-templates>
-  {% for value in loaders %}<span data-icon-template="loader-{{ value }}">{{ loaderIcon(value, 15) }}</span>{% endfor %}
+  {% for value in loaders %}<span data-icon-template="loader-{{ value }}">{{ loaderIcon(value, 25) }}</span>{% endfor %}
 </div>
 
 <div class="page-head">

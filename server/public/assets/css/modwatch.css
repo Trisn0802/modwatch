@@ -1151,8 +1151,26 @@ a.mod-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .source-label .source-icon { width: 25px; height: 25px; flex: none; display: block; }
 .source-label .panel-icon { width: 25px; height: 25px; flex: none; display: block; }
-.loader-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.loader-icon { flex: none; display: inline-block; }
+.loader-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.loader-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 1px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: #e6e8eb;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+}
+.loader-icon img,
+.loader-icon svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.loader-icon.loader-forge { background: #e6e8eb; border-color: rgba(0, 0, 0, .18); }
+.loader-icon.loader-fabric { background: #3b2f24; }
+.loader-icon.loader-neoforge { background: #2b1a08; }
+.loader-icon.loader-quilt { background: #231238; }
+.loader-icon.loader-plugin { background: #1e3a8a; }
 .panel-icon.amp { color: #3b7fbd; }
 .panel-icon.pterodactyl { color: #3d7bfd; }
 .source-label.github .source-icon { color: var(--text); }

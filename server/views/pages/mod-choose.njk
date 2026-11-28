@@ -24,7 +24,7 @@
   <div class="page-actions">
     <div class="scope compact">
       <span class="scope-cell"><span class="scope-label">Minecraft</span><strong>{{ instance.mc_version }}</strong></span>
-      <span class="scope-cell"><span class="scope-label">Loader</span><strong><span class="loader-label">{{ loaderIcon(instance.loader, 13) }}{{ instance.loader | loaderLabel }}</span></strong></span>
+      <span class="scope-cell"><span class="scope-label">Loader</span><strong><span class="loader-label">{{ loaderIcon(instance.loader, 25) }}{{ instance.loader | loaderLabel }}</span></strong></span>
     </div>
   </div>
 </div>
@@ -187,7 +187,7 @@
           <div class="kv-row"><span class="kv-label">Kind</span><span class="kv-value">{{ kindLabel }}</span></div>
           <div class="kv-row"><span class="kv-label">Project ID</span><span class="kv-value mono-sm" style="word-break:break-all">{{ projectId }}</span></div>
           <div class="kv-row"><span class="kv-label">Minecraft</span><span class="kv-value">{{ instance.mc_version }}</span></div>
-          <div class="kv-row"><span class="kv-label">Loader</span><span class="kv-value">{% if kind == 'mod' %}<span class="loader-label">{{ loaderIcon(instance.loader, 12) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span>{% else %}Not required{% endif %}</span></div>
+          <div class="kv-row"><span class="kv-label">Loader</span><span class="kv-value">{% if kind == 'mod' %}<span class="loader-label">{{ loaderIcon(instance.loader, 25) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span>{% else %}Not required{% endif %}</span></div>
         </div>
         {% if projectUrl %}<a class="btn" style="margin-top:14px;width:100%" href="{{ projectUrl }}" target="_blank" rel="noopener noreferrer">{{ icon('external') }} Open project page</a>{% endif %}
       </div>
