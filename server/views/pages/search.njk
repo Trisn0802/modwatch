@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 {% from "partials/kind-badge.njk" import kindBadge %}
 
 {% block content %}
@@ -74,7 +75,7 @@
       </span>
       <span class="result-main">
         <span class="result-name">{{ item.name }}</span>
-        <span class="result-meta">{{ item.mc_version }} · {{ item.loader | loaderLabel }}{% if item.loader_version %} {{ item.loader_version }}{% endif %}{% if item.pack_version %} · pack {{ item.pack_version }}{% endif %}</span>
+        <span class="result-meta">{{ item.mc_version }} · <span class="loader-label">{{ loaderIcon(item.loader, 13) }}{{ item.loader | loaderLabel }}{% if item.loader_version %} {{ item.loader_version }}{% endif %}</span>{% if item.pack_version %} · pack {{ item.pack_version }}{% endif %}</span>
       </span>
       {{ icon('chevron-right') }}
     </a>

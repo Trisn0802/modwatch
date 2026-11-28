@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 {% from "partials/kind-badge.njk" import kindBadge %}
 {% from "partials/status-badge.njk" import statusBadges %}
 {% from "partials/source-icon.njk" import sourceIcon %}
@@ -32,7 +33,7 @@
         <div class="instance-meta">
           <span class="source-label {{ mod.source }}">{{ sourceIcon(mod.source) }}{{ src.label }}</span>
           <span class="sep"></span>
-          <span>{{ mod.mc_version }} · {% if mod.kind == 'mod' %}{{ mod.loader | loaderLabel }}{% else %}loader-independent{% endif %}</span>
+          <span>{{ mod.mc_version }} · {% if mod.kind == 'mod' %}<span class="loader-label">{{ loaderIcon(mod.loader, 12) }}{{ mod.loader | loaderLabel }}</span>{% else %}loader-independent{% endif %}</span>
           {% if mod.creator_name %}
           <span class="sep"></span>
           <span class="creator-line">

@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 {% from "partials/kind-badge.njk" import kindBadge %}
 {% from "partials/status-badge.njk" import statusBadges %}
 {% from "partials/source-icon.njk" import sourceIcon %}
@@ -35,7 +36,7 @@
         </span>
         <span class="scope-cell">
           <span class="scope-label">Loader</span>
-          <strong>{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</strong>
+          <strong><span class="loader-label">{{ loaderIcon(instance.loader, 14) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span></strong>
         </span>
         <span class="scope-cell">
           <span class="scope-label">Pack</span>

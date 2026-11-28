@@ -1,5 +1,6 @@
 {% extends "share-layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 {% from "partials/kind-badge.njk" import kindBadge %}
 {% from "partials/status-badge.njk" import statusBadges %}
 {% from "partials/source-icon.njk" import sourceIcon %}
@@ -16,7 +17,7 @@
       {% endif %}
       <div>
         <h1 class="share-title">{{ instance.pack_name or instance.name }}</h1>
-        <p class="share-sub">{{ overview.stats.mods }} tracked projects · {{ instance.mc_version }} · {{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</p>
+        <p class="share-sub">{{ overview.stats.mods }} tracked projects · {{ instance.mc_version }} · <span class="loader-label">{{ loaderIcon(instance.loader, 13) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span></p>
       </div>
     </div>
     <div class="share-actions">

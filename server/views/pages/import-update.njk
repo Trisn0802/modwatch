@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 
 {% block content %}
 <a class="backlink" href="/instances/{{ instance.id }}">{{ icon('arrow-left') }} {{ instance.name }}</a>
@@ -60,7 +61,7 @@
       <div class="panel-body">
         <div class="scope compact">
           <span class="scope-cell"><span class="scope-label">Minecraft</span><strong>{{ instance.mc_version }}</strong></span>
-          <span class="scope-cell"><span class="scope-label">Loader</span><strong>{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</strong></span>
+          <span class="scope-cell"><span class="scope-label">Loader</span><strong><span class="loader-label">{{ loaderIcon(instance.loader, 13) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span></strong></span>
           <span class="scope-cell"><span class="scope-label">Pack</span><strong>{{ instance.pack_version or '—' }}</strong></span>
         </div>
         <p class="hint" style="margin-top:10px">A pack with a different Minecraft version or loader is rejected. Use Edit instance to change the scope separately.</p>

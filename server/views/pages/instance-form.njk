@@ -1,8 +1,13 @@
 {% extends "layout.njk" %}
 {% from "partials/icon.njk" import icon %}
+{% from "partials/loader-icon.njk" import loaderIcon %}
 
 {% block content %}
 <a class="backlink" href="{% if instance and instance.id %}/instances/{{ instance.id }}{% else %}/instances{% endif %}">{{ icon('arrow-left') }} {% if instance and instance.id %}{{ instance.name }}{% else %}Instances{% endif %}</a>
+
+<div hidden data-icon-templates>
+  {% for value in loaders %}<span data-icon-template="loader-{{ value }}">{{ loaderIcon(value, 15) }}</span>{% endfor %}
+</div>
 
 <div class="page-head">
   <div class="page-head-main">
@@ -61,7 +66,7 @@
             <label for="loader">Loader</label>
             <select id="loader" name="loader" data-scope-field="loader">
               {% for value in loaders %}
-              <option value="{{ value }}" {% if (instance.loader or 'forge') == value %}selected{% endif %}>{{ value | loaderLabel }}</option>
+              <option value="{{ value }}" data-icon="loader-{{ value }}" {% if (instance.loader or 'forge') == value %}selected{% endif %}>{{ value | loaderLabel }}</option>
               {% endfor %}
             </select>
           </div>
