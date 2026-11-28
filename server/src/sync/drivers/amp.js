@@ -9,12 +9,21 @@ function cacheKey(connection, base = endpoint(connection)) {
   return `${base}|${connection.config?.ampUsername || ""}`;
 }
 
+async function ampRequest(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    const reason = err?.cause?.code || err?.cause?.message || err?.message || "network error";
+    throw new Error(`AMP API is not reachable at ${url} (${reason}). Check the AMP URL from the ModWatch container.`);
+  }
+}
+
 async function login(connection, base = endpoint(connection)) {
   const url = base;
   const username = String(connection.config?.ampUsername || "").trim();
   const password = String(connection.secret?.ampPassword || "");
   if (!username || !password) throw new Error("AMP username and password are not configured on this connection.");
-  const response = await fetch(`${url}/API/Core/Login`, {
+  const response = await ampRequest(`${url}/API/Core/Login`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ username, password, token: "", rememberMe: false }),
@@ -36,7 +45,7 @@ async function sessionFor(connection, force = false, base = endpoint(connection)
 
 async function call(connection, module, method, args = {}, retry = true) {
   const session = await sessionFor(connection);
-  const response = await fetch(`${endpoint(connection)}/API/${module}/${method}`, {
+  const response = await ampRequest(`${endpoint(connection)}/API/${module}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ SESSIONID: session.id, ...args }),
@@ -94,7 +103,7 @@ async function instanceCall(connection, method, args = {}, retry = true) {
   const state = await status(connection);
   const base = state.instanceUrl;
   const session = await sessionFor(connection, false, base);
-  const response = await fetch(`${base}/API/Core/${method}`, {
+  const response = await ampRequest(`${base}/API/Core/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ SESSIONID: session.id, ...args }),
@@ -112,7 +121,7 @@ async function instanceCall(connection, method, args = {}, retry = true) {
 
 export async function appStatus(connection) {
   const state = await status(connection);
-  const data = await instanceCall(connection, "GetStatus").catch(() => null);
+  const data = await instanceCall(connection, "GetStatus");
   const game = data?.Ports?.find?.((port) => port.Name === "Game Port");
   return {
     ...state,
@@ -133,7 +142,8 @@ export async function appStart(connection) {
 
 export async function test(connection) {
   const state = await status(connection);
-  return { ok: true, instance: state.name, running: state.running };
+  const app = await appStatus(connection);
+  return { ok: true, instance: state.name, running: app.running, state: app.state };
 }
 
 export function ampConfigured(connection) {
