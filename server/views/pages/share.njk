@@ -17,8 +17,21 @@
       {% endif %}
       <div>
         <h1 class="share-title">{{ instance.pack_name or instance.name }}</h1>
-        <p class="share-sub">{{ overview.stats.mods }} tracked projects · {{ instance.mc_version }} · <span class="loader-label">{{ loaderIcon(instance.loader, 25) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span></p>
       </div>
+    </div>
+    <div class="scope share-scope">
+      <span class="scope-cell">
+        <span class="scope-label">Minecraft</span>
+        <strong><span class="match"></span>{{ instance.mc_version }}</strong>
+      </span>
+      <span class="scope-cell">
+        <span class="scope-label">Loader</span>
+        <strong><span class="loader-label">{{ loaderIcon(instance.loader, 25) }}{{ instance.loader | loaderLabel }}{% if instance.loader_version %} {{ instance.loader_version }}{% endif %}</span></strong>
+      </span>
+      <span class="scope-cell">
+        <span class="scope-label">Pack</span>
+        <strong>{{ instance.pack_version or '—' }}</strong>
+      </span>
     </div>
     <div class="share-actions">
       {% if modrinthUrl %}
@@ -41,10 +54,6 @@
     <div class="share-summary-row">
       <span>Disabled files</span>
       <strong>{{ overview.stats.disabled }}</strong>
-    </div>
-    <div class="share-summary-row">
-      <span>Pack version</span>
-      <strong>{{ instance.pack_version or '—' }}</strong>
     </div>
     <div class="share-summary-row">
       <span>Last check</span>
