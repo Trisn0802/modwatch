@@ -903,7 +903,8 @@ a.kpi:hover { background: var(--raised); }
 }
 .scope-cell strong {
   display: block; margin-top: 2px;
-  font-size: 12px; font-weight: 500; color: var(--text);
+  /* font-size: 14px;  */
+  font-weight: 500; color: var(--text);
   white-space: nowrap;
 }
 .scope-cell .match {
