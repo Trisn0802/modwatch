@@ -57,6 +57,7 @@ function normalizeSearch(hit, kind = "mod") {
 function normalizeWidget(project, kind = "mod") {
   const type = normalizeKind(kind);
   const member = (project.members || [])[0] || {};
+  const creatorName = member.username || member.title || "";
   return {
     source: "curseforge",
     project_id: String(project.id),
@@ -66,9 +67,9 @@ function normalizeWidget(project, kind = "mod") {
     icon_url: project.thumbnail || null,
     downloads: project.downloads?.total || null,
     project_url: project.urls?.curseforge || project.urls?.project || `https://www.curseforge.com/minecraft/${CF_PATH[type]}/${project.id}`,
-    author: member.title || "",
-    creator_name: member.title || "",
-    creator_url: member.url || "",
+    author: creatorName,
+    creator_name: creatorName,
+    creator_url: member.url || (member.username ? `https://www.curseforge.com/members/${member.username}` : ""),
     creator_avatar_url: null,
   };
 }

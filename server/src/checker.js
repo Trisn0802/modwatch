@@ -59,6 +59,13 @@ async function cacheVersion(modId, version) {
   ).catch((err) => console.error("version cache:", err.message));
 }
 
+function needsCreatorRefresh(mod) {
+  if (!mod.creator_name) return true;
+  // The CurseForge widget reports the role title "Owner" instead of the member
+  // username. Refresh those rows once so the real creator replaces the role.
+  return mod.source === "curseforge" && mod.creator_name === "Owner" && !mod.creator_url;
+}
+
 async function checkMod(mod, instance) {
   if (mod.source === "manual") {
     await query(
@@ -70,7 +77,7 @@ async function checkMod(mod, instance) {
   if (mod.status === "ignored") return { mod, result: "ignored" };
 
   try {
-    if (!mod.creator_name && mod.project_id && mod.source !== "manual") {
+    if (needsCreatorRefresh(mod) && mod.project_id && mod.source !== "manual") {
       const meta = await projectMeta(mod.source, mod.project_id, mod.kind);
       if (meta) {
         await query(

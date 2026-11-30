@@ -980,23 +980,29 @@ table.board { width: 100%; border-collapse: collapse; }
 .zip-check input[type="checkbox"] { margin: 0; }
 .mod-meta-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
 .kind-badge {
-  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 13px 4px 13px 4px;
+  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px;
   border: 1px solid var(--border); border-radius: 5px;
   background: var(--raised); color: var(--muted);
-  font-size: 9px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  font-size: 9px; font-weight: 600; letter-spacing: 0.04em; line-height: 1; text-transform: uppercase;
   white-space: nowrap;
 }
-.kind-ico { width: 20px; height: 20px; flex: none; }
+.kind-ico { width: 12px; height: 12px; flex: none; }
 .kind-badge.kind-mod { color: var(--kind-mod-ink); background: var(--kind-mod-bg); border-color: transparent; }
 .kind-badge.kind-resourcepack { color: var(--kind-rp-ink); background: var(--kind-rp-bg); border-color: transparent; }
 .kind-badge.kind-datapack { color: var(--kind-dp-ink); background: var(--kind-dp-bg); border-color: transparent; }
 .kind-badge.kind-shader { color: var(--kind-sh-ink); background: var(--kind-sh-bg); border-color: transparent; }
-.creator-line { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--faint); }
+.creator-line { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--faint); }
 .creator-line a { color: var(--faint); }
 .creator-line a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.mod-meta-line .author-avatar { width: 18px; height: 18px; }
 .author-avatar {
   width: 24px; height: 24px; flex: none; border-radius: 50%;
   object-fit: cover; background: var(--raised); border: 1px solid var(--border);
+}
+.author-avatar.fallback {
+  display: inline-grid; place-items: center;
+  color: var(--muted); font-size: 8px; font-weight: 600; letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 .search-result-meta .kind-badge { margin-right: 6px; vertical-align: 1px; }
 

@@ -1,0 +1,12 @@
+{% macro creatorLine(project) -%}
+{% if project.creator_name %}
+<span class="creator-line">
+  {% if project.creator_avatar_url %}
+  <img class="author-avatar" src="{{ project.creator_avatar_url }}" alt="" loading="lazy" data-fallback="{{ project.creator_name | initials }}">
+  {% else %}
+  <span class="author-avatar fallback" aria-hidden="true">{{ project.creator_name | initials }}</span>
+  {% endif %}
+  {% if project.creator_url %}<a href="{{ project.creator_url }}" target="_blank" rel="noopener noreferrer">{{ project.creator_name }}</a>{% else %}<span>{{ project.creator_name }}</span>{% endif %}
+</span>
+{% endif %}
+{%- endmacro %}

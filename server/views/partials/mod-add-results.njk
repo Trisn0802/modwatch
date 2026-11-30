@@ -1,5 +1,7 @@
 {% from "partials/icon.njk" import icon %}
 {% from "partials/source-icon.njk" import sourceIcon %}
+{% from "partials/kind-badge.njk" import kindBadge %}
+{% from "partials/creator-line.njk" import creatorLine %}
     {% if searchError %}
     <div class="panel-body"><div class="error-box" style="margin:0">{{ icon('alert') }}<span>{{ searchError }}</span></div></div>
     {% endif %}
@@ -28,8 +30,11 @@
                 {% endif %}
                 <span class="mod-copy">
                   <span class="mod-name">{{ result.name }}</span>
-                  <span class="mod-author">{% if result.creator_avatar_url %}<img class="author-avatar" src="{{ result.creator_avatar_url }}" alt="">{% endif %}<span>{{ result.kind | kindLabel }}{% if result.author %} · {{ result.author }}{% endif %}</span></span>
                   <span class="mod-file">{{ result.description | truncate(110) }}</span>
+                  <span class="mod-meta-line">
+                    {{ kindBadge(result.kind) }}
+                    {{ creatorLine(result) }}
+                  </span>
                 </span>
               </div>
             </td>

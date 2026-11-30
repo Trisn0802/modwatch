@@ -1468,7 +1468,8 @@
         };
         // Start immediately with the token already in the form. A rejected
         // request refreshes it and retries, so a valid session never waits.
-        uploadToken = form.querySelector('input[name="_csrf"]')?.value || "";
+        const csrfField = form.querySelector('input[name="_csrf"]');
+        uploadToken = csrfField?.value || "";
         sendUpload();
         return;
       }
@@ -2242,6 +2243,14 @@
     const image = event.target;
     if (!(image instanceof HTMLImageElement)) return;
     if (image.classList.contains("notif-art-img")) { image.hidden = true; return; }
+    if (image.classList.contains("author-avatar")) {
+      const fallback = document.createElement("span");
+      fallback.className = "author-avatar fallback";
+      fallback.setAttribute("aria-hidden", "true");
+      fallback.textContent = image.dataset.fallback || "?";
+      image.replaceWith(fallback);
+      return;
+    }
     if (image.classList.contains("mod-icon")) {
       const fallback = document.createElement("span");
       fallback.className = "mod-icon fallback";

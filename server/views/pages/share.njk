@@ -2,6 +2,7 @@
 {% from "partials/icon.njk" import icon %}
 {% from "partials/loader-icon.njk" import loaderIcon %}
 {% from "partials/kind-badge.njk" import kindBadge %}
+{% from "partials/creator-line.njk" import creatorLine %}
 {% from "partials/status-badge.njk" import statusBadges %}
 {% from "partials/source-icon.njk" import sourceIcon %}
 
@@ -152,12 +153,7 @@
                 <span class="mod-file">{{ mod.file_name or mod.installed_version or 'No file recorded' }}</span>
                 <span class="mod-meta-line">
                   {{ kindBadge(mod.kind) }}
-                  {% if mod.creator_name %}
-                  <span class="creator-line">
-                    {% if mod.creator_avatar_url %}<img class="author-avatar" src="{{ mod.creator_avatar_url }}" alt="" loading="lazy">{% endif %}
-                    {% if mod.creator_url %}<a href="{{ mod.creator_url }}" target="_blank" rel="noopener noreferrer">{{ mod.creator_name }}</a>{% else %}{{ mod.creator_name }}{% endif %}
-                  </span>
-                  {% endif %}
+                  {{ creatorLine(mod) }}
                 </span>
               </span>
             </div>
