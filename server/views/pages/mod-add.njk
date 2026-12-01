@@ -21,13 +21,13 @@
 
 <nav class="tabs kind-tabs" aria-label="Project kind">
   {% for value in kindOptions %}
-  <a class="tab" href="/instances/{{ instance.id }}/mods/new?kind={{ value }}{% if sourceFilter != 'all' %}&source={{ sourceFilter }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if kind == value %}aria-current="page"{% endif %}>{{ value | kindPlural }}</a>
+  <a class="tab" href="/instances/{{ instance.id }}/projects/new?kind={{ value }}{% if sourceFilter != 'all' %}&source={{ sourceFilter }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if kind == value %}aria-current="page"{% endif %}>{{ value | kindPlural }}</a>
   {% endfor %}
 </nav>
 
 <div class="layout-main">
   <section class="panel">
-    <form class="toolbar" method="get" action="/instances/{{ instance.id }}/mods/new" data-realtime-search="#mod-add-results">
+    <form class="toolbar" method="get" action="/instances/{{ instance.id }}/projects/new" data-realtime-search="#mod-add-results">
       <input type="hidden" name="source" value="{{ sourceFilter }}">
       <input type="hidden" name="kind" value="{{ kind }}">
       <div class="toolbar-left" style="flex:1">
@@ -37,15 +37,15 @@
           <input type="search" name="q" value="{{ q }}" placeholder="{% if kind == 'mod' %}JEI, Create, Sophisticated Backpacks…{% elif kind == 'shader' %}Complementary, BSL, Rethinking Voxels…{% elif kind == 'resourcepack' %}Fresh Animations, Stay True…{% else %}Terralith, Incendium…{% endif %}" autocomplete="off" autofocus>
         </label>
         <button class="btn" type="submit">Search</button>
-        {% if q %}<a class="link-btn" href="/instances/{{ instance.id }}/mods/new">Clear</a>{% endif %}
+        {% if q %}<a class="link-btn" href="/instances/{{ instance.id }}/projects/new">Clear</a>{% endif %}
       </div>
     </form>
 
     <nav class="tabs source-tabs" aria-label="Search source">
-      <a class="tab" href="/instances/{{ instance.id }}/mods/new?source=all&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'all' %}aria-current="page"{% endif %}>All</a>
-      <a class="tab" href="/instances/{{ instance.id }}/mods/new?source=modrinth&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'modrinth' %}aria-current="page"{% endif %}>Modrinth</a>
-      <a class="tab" href="/instances/{{ instance.id }}/mods/new?source=curseforge&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'curseforge' %}aria-current="page"{% endif %}>CurseForge{% if not env.curseforgeReady %} <span class="count">URL</span>{% endif %}</a>
-      <a class="tab" href="/instances/{{ instance.id }}/mods/new?source=github&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'github' %}aria-current="page"{% endif %}>GitHub</a>
+      <a class="tab" href="/instances/{{ instance.id }}/projects/new?source=all&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'all' %}aria-current="page"{% endif %}>All</a>
+      <a class="tab" href="/instances/{{ instance.id }}/projects/new?source=modrinth&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'modrinth' %}aria-current="page"{% endif %}>Modrinth</a>
+      <a class="tab" href="/instances/{{ instance.id }}/projects/new?source=curseforge&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'curseforge' %}aria-current="page"{% endif %}>CurseForge{% if not env.curseforgeReady %} <span class="count">URL</span>{% endif %}</a>
+      <a class="tab" href="/instances/{{ instance.id }}/projects/new?source=github&kind={{ kind }}{% if q %}&q={{ q | urlencode }}{% endif %}" {% if sourceFilter == 'github' %}aria-current="page"{% endif %}>GitHub</a>
     </nav>
 
     <div class="search-live" data-search-live hidden>
@@ -65,7 +65,7 @@
         </div>
       </div>
       <div class="panel-body">
-        <form class="form" method="get" action="/instances/{{ instance.id }}/mods/resolve"
+        <form class="form" method="get" action="/instances/{{ instance.id }}/projects/resolve"
           data-progress-nav
           data-progress-title="Resolving the project"
           data-progress-message="Checking the URL against Modrinth, CurseForge or GitHub, then loading versions for this instance."
@@ -88,7 +88,7 @@
           <h2 class="panel-title">Manual entry</h2>
           <p class="panel-sub">No project page? Track the jar anyway</p>
         </div>
-        <a class="link-btn" href="/instances/{{ instance.id }}/mods/new?kind={{ kind }}">Back to search</a>
+        <a class="link-btn" href="/instances/{{ instance.id }}/projects/new?kind={{ kind }}">Back to search</a>
       </div>
       <div class="panel-body">
         <form class="form" method="post" action="/instances/{{ instance.id }}/mods">
@@ -145,7 +145,7 @@
       </div>
       <div class="panel-body">
         <p class="faint" style="font-size:11.5px;line-height:1.6">Private jars, resource packs and one-off patches have no project page. A manual entry keeps the file, its hash and its version on the board with no automatic update check.</p>
-        <a class="btn" style="margin-top:14px" href="/instances/{{ instance.id }}/mods/new?manual=1&kind={{ kind }}">{{ icon('plus') }} Add manually</a>
+        <a class="btn" style="margin-top:14px" href="/instances/{{ instance.id }}/projects/new?manual=1&kind={{ kind }}">{{ icon('plus') }} Add manually</a>
       </div>
     </section>
     {% endif %}

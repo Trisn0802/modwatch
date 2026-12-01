@@ -211,11 +211,12 @@ app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(express.json({ limit: "1mb" }));
 
 const PgSession = connectPgSimple(session);
+const sessionKey = config.sessionSecret;
 app.use(
   session({
     store: new PgSession({ pool, tableName: "session", createTableIfMissing: false }),
     name: "modwatch.sid",
-    secret: config.sessionSecret,
+    secret: sessionKey,
     resave: false,
     saveUninitialized: true,
     rolling: true,
@@ -286,6 +287,19 @@ app.use(async (req, res, next) => {
   }
 });
 
+// Old /mods links stay valid after the move to /projects, including form posts.
+app.use((req, res, next) => {
+  const code = req.method === "GET" || req.method === "HEAD" ? 301 : 307;
+  const query = req.url.slice(req.path.length);
+  const instance = req.path.match(/^\/instances\/(\d+)\/mods(\/.*)?$/);
+  if (instance) {
+    return res.redirect(code, `/instances/${instance[1]}/projects${instance[2] || ""}${query}`);
+  }
+  const project = req.path.match(/^\/mods(\/.*)?$/);
+  if (project) return res.redirect(code, `/projects${project[1] || ""}${query}`);
+  next();
+});
+
 app.use(authRouter);
 app.use(publicRouter);
 
@@ -317,7 +331,7 @@ app.use((req, res, next) => {
     let scope = "workspace";
     if (req.path.startsWith("/approvals")) scope = "approvals";
     else if (req.path.startsWith("/instances") || req.path === "/check-all") scope = "instances";
-    else if (req.path.startsWith("/mods")) scope = "mods";
+    else if (req.path.startsWith("/projects")) scope = "mods";
     else if (req.path.startsWith("/imports")) scope = "instances";
     else if (req.path.startsWith("/notifications")) scope = "notifications";
     else if (req.path.startsWith("/settings")) scope = "settings";
@@ -330,7 +344,8 @@ app.use((req, res, next) => {
 app.use(requireAuth);
 app.get("/api/csrf", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ token: req.session.csrf || "" });
+  const csrf = req.session.csrf || "";
+  res.json({ token: csrf });
 });
 app.use(eventsRouter);
 app.use(progressRouter);

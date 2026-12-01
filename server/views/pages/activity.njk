@@ -45,7 +45,7 @@
           </td>
           <td class="hide-sm faint">
             {% if entry.subject_type == 'instance' and entry.subject_id %}<a class="card-link" href="/instances/{{ entry.subject_id }}">{{ entry.instance_name or 'Instance ' ~ entry.subject_id }}</a>
-            {% elif entry.subject_type == 'mod' and entry.subject_id %}<a class="card-link" href="/mods/{{ entry.subject_id }}">{{ entry.mod_name or 'Mod ' ~ entry.subject_id }}</a>
+            {% elif entry.subject_type == 'mod' and entry.subject_id %}<a class="card-link" href="/projects/{{ entry.subject_id }}">{{ entry.mod_name or 'Mod ' ~ entry.subject_id }}</a>
             {% elif entry.subject_type == 'request' %}<a class="card-link" href="/approvals">Request</a>
             {% elif entry.subject_type == 'user' and entry.subject_id %}<a class="card-link" href="/users/{{ entry.subject_id }}/edit">Account</a>
             {% elif entry.subject_type == 'settings' %}<a class="card-link" href="/settings">Settings</a>

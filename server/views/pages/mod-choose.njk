@@ -4,7 +4,7 @@
 {% set src = source | sourceMeta %}
 
 {% block content %}
-<a class="backlink" href="/instances/{{ instance.id }}/mods/new">{{ icon('arrow-left') }} Back to search</a>
+<a class="backlink" href="/instances/{{ instance.id }}/projects/new">{{ icon('arrow-left') }} Back to search</a>
 
 <div class="page-head">
   <div class="page-head-main">
@@ -166,7 +166,7 @@
           <span class="empty-icon">{{ icon('unknown') }}</span>
           <p class="empty-title">No version fits this scope</p>
           <p class="empty-text">The project published nothing for {{ instance.mc_version }}{% if kind == 'mod' %} {{ instance.loader | loaderLabel }}{% endif %} inside the allowed channels. Check the loader version, or add the installed file as a manual entry.</p>
-          <div class="empty-actions"><a class="btn" href="/instances/{{ instance.id }}/mods/new?manual=1&kind={{ kind }}">Add manually</a></div>
+          <div class="empty-actions"><a class="btn" href="/instances/{{ instance.id }}/projects/new?manual=1&kind={{ kind }}">Add manually</a></div>
         </div>
       </div>
     </div>
@@ -216,7 +216,7 @@
       </div>
       <div class="panel-body">
         <p class="faint" style="font-size:11.5px;line-height:1.6">If the exact file is a private build, add it as a manual entry instead. It appears on the board without a source lookup.</p>
-        <a class="btn" style="margin-top:14px" href="/instances/{{ instance.id }}/mods/new?manual=1&kind={{ kind }}">Manual entry</a>
+        <a class="btn" style="margin-top:14px" href="/instances/{{ instance.id }}/projects/new?manual=1&kind={{ kind }}">Manual entry</a>
       </div>
     </section>
   </aside>

@@ -979,6 +979,11 @@ table.board { width: 100%; border-collapse: collapse; }
 .zip-check { align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
 .zip-check input[type="checkbox"] { margin: 0; }
 .mod-meta-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.mod-detail-meta { gap: 8px 12px; margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.mod-detail-meta .source-label { font-size: 12px; }
+.mod-detail-meta .source-label .source-icon,
+.mod-detail-meta .source-label .panel-icon { width: 18px; height: 18px; }
+.mod-detail-meta .meta-file { min-width: 0; overflow-wrap: anywhere; }
 .kind-badge {
   display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px;
   border: 1px solid var(--border); border-radius: 5px;
@@ -2330,9 +2335,15 @@ body.dialog-open { overflow: hidden; }
   .pop-panel { position: fixed; right: 12px; left: 12px; top: calc(var(--topbar-height) + 6px); width: auto; }
   .modal { width: calc(100vw - 20px); }
 }
+@media (max-width: 640px) {
+  .scope { display: flex; flex-direction: column; width: 100%; }
+  .scope > .scope-cell { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 7px 11px; }
+  .scope > .scope-cell + .scope-cell { border-left: 0; border-top: 1px solid var(--border); }
+  .scope > .scope-cell .scope-label { margin-bottom: 0; }
+  .scope > .scope-cell strong { margin-top: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+  .scope > .scope-cell .loader-label { justify-content: flex-end; flex-wrap: wrap; }
+}
 @media (max-width: 520px) {
-  .scope { width: 100%; }
-  .scope-cell { flex: 1; }
   .theme-switch .theme-option { width: 24px; height: 24px; }
   .auth-panel { padding: 32px 18px; }
   .big-search { flex-direction: column; }

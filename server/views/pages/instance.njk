@@ -47,7 +47,7 @@
     </div>
   </div>
   <div class="instance-actions">
-    <a class="btn" href="/instances/{{ instance.id }}/mods/new">{{ icon('plus') }} Add project</a>
+    <a class="btn" href="/instances/{{ instance.id }}/projects/new">{{ icon('plus') }} Add project</a>
     <a class="btn" href="/instances/{{ instance.id }}/files">{{ icon('folder') }} Files{% if fileCount %} ({{ fileCount }}){% endif %}</a>
     <a class="btn" href="/instances/{{ instance.id }}/servers">{{ icon('database') }} Servers</a>
     <a class="btn" href="/instances/{{ instance.id }}/client-check">{{ icon('upload') }} Check client pack</a>
@@ -357,7 +357,7 @@
                 {{ statusBadges(shown, mod.disabled) }}
               </span>
               <span class="mod-copy">
-                <a class="mod-name" href="/mods/{{ mod.id }}">{{ mod.name }}</a>
+                <a class="mod-name" href="/projects/{{ mod.id }}">{{ mod.name }}</a>
                 <span class="mod-file">{{ mod.file_name or mod.project_id or 'No file recorded' }}{% if mod.disabled and not (mod.file_name | endsWith('.disabled')) %}.disabled{% endif %}</span>
                 <span class="mod-meta-line">
                   {{ kindBadge(mod.kind) }}
@@ -395,22 +395,22 @@
                 data-version-change
                 data-mod-id="{{ mod.id }}"
                 data-mod-name="{{ mod.name }}"
-                data-version-url="/mods/{{ mod.id }}/versions"
-                data-action="/mods/{{ mod.id }}/version"
+                data-version-url="/projects/{{ mod.id }}/versions"
+                data-action="/projects/{{ mod.id }}/version"
                 aria-label="Change version for {{ mod.name }}"
                 title="Change version">{{ icon('swap') }}</button>
               {% endif %}
               {% if isAdmin and mod.status == 'update_available' %}
-              <form method="post" action="/mods/{{ mod.id }}/update" data-confirm-title="Download and update?" data-confirm-label="Update" data-confirm="Download {{ mod.latest_version }} for {{ mod.name }} to this server and move the installed baseline?">
+              <form method="post" action="/projects/{{ mod.id }}/update" data-confirm-title="Download and update?" data-confirm-label="Update" data-confirm="Download {{ mod.latest_version }} for {{ mod.name }} to this server and move the installed baseline?">
                 {% include "partials/csrf.njk" %}
                 <button class="icon-btn download" type="submit" aria-label="Download and update {{ mod.name }}" title="Download and update to {{ mod.latest_version }}">{{ icon('download') }}</button>
               </form>
               {% endif %}
-              <form method="post" action="/mods/{{ mod.id }}/check">
+              <form method="post" action="/projects/{{ mod.id }}/check">
                 {% include "partials/csrf.njk" %}
                 <button class="icon-btn" type="submit" aria-label="Check {{ mod.name }} now" title="Check now">{{ icon('refresh') }}</button>
               </form>
-              <a class="icon-btn" href="/mods/{{ mod.id }}" aria-label="Open {{ mod.name }}">{{ icon('chevron-right') }}</a>
+              <a class="icon-btn" href="/projects/{{ mod.id }}" aria-label="Open {{ mod.name }}">{{ icon('chevron-right') }}</a>
             </span>
           </td>
         </tr>
@@ -445,7 +445,7 @@
         <p class="empty-title">No projects in this instance</p>
         <p class="empty-text">Import a .mrpack to bring in the whole pack at once, or add mods, resource packs, data packs and shaders one at a time.</p>
         <div class="empty-actions">
-          <a class="btn primary" href="/instances/{{ instance.id }}/mods/new">{{ icon('plus') }} Add a project</a>
+          <a class="btn primary" href="/instances/{{ instance.id }}/projects/new">{{ icon('plus') }} Add a project</a>
           <a class="btn" href="/imports/new">Import .mrpack</a>
         </div>
         {% endif %}

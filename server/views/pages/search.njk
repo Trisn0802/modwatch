@@ -33,7 +33,7 @@
   <section class="panel">
     {% for mod in mods %}
     {% set meta = mod.status | statusMeta %}
-    <a class="result-row" href="/mods/{{ mod.id }}">
+    <a class="result-row" href="/projects/{{ mod.id }}">
       {% set art = mod | modIcon %}
       <span class="result-icon">
         {% if art %}

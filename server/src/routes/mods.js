@@ -28,7 +28,7 @@ async function trackedProject(instanceId, resolved) {
   return rows[0] || null;
 }
 
-modsRouter.get("/instances/:id/mods/new", async (req, res, next) => {
+modsRouter.get("/instances/:id/projects/new", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -72,7 +72,7 @@ modsRouter.get("/instances/:id/mods/new", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/instances/:id/mods/resolve", async (req, res, next) => {
+modsRouter.get("/instances/:id/projects/resolve", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -82,13 +82,13 @@ modsRouter.get("/instances/:id/mods/resolve", async (req, res, next) => {
     const resolved = await resolveProjectUrl(url);
     if (!resolved) {
       flash(req, "error", "That project URL was not recognised. Use a Modrinth, CurseForge or GitHub project page.");
-      return res.redirect(`/instances/${instance.id}/mods/new?manual=1`);
+      return res.redirect(`/instances/${instance.id}/projects/new?manual=1`);
     }
     const existing = await trackedProject(instance.id, resolved);
     if (existing) {
       finishProgress(op, `${existing.name} is already tracked`);
       flash(req, "ok", `${existing.name} is already tracked in this instance from ${SOURCE[existing.source]?.label || existing.source}.`);
-      return res.redirect(`/mods/${existing.id}`);
+      return res.redirect(`/projects/${existing.id}`);
     }
     if (resolved.resolved_fallback) {
       flash(req, "ok", "CurseForge metadata was unavailable; ModWatch matched the same project on Modrinth.");
@@ -106,13 +106,13 @@ modsRouter.get("/instances/:id/mods/resolve", async (req, res, next) => {
     });
     if (op) params.set("progress_op", op);
     publishProgress(op, { stage: "resolved", message: `Found ${resolved.name || "the project"} on ${SOURCE[resolved.source]?.label || resolved.source}`, percent: 55 });
-    res.redirect(`/instances/${instance.id}/mods/choose?${params}`);
+    res.redirect(`/instances/${instance.id}/projects/choose?${params}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.get("/instances/:id/mods/choose", async (req, res, next) => {
+modsRouter.get("/instances/:id/projects/choose", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -122,7 +122,7 @@ modsRouter.get("/instances/:id/mods/choose", async (req, res, next) => {
     const projectUrl = String(req.query.project_url || "");
     const kind = normalizeKind(req.query.kind);
     const op = isProgressOp(req.query.progress_op) ? req.query.progress_op : "";
-    if (!projectId) return res.redirect(`/instances/${instance.id}/mods/new`);
+    if (!projectId) return res.redirect(`/instances/${instance.id}/projects/new`);
 
     publishProgress(op, { stage: "versions", message: "Loading versions for this instance", percent: 70 });
     let versions = [];
@@ -171,7 +171,7 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
         const existing = await trackedProject(instance.id, resolved);
         if (existing) {
           flash(req, "ok", `${existing.name} is already tracked in this instance from ${SOURCE[existing.source]?.label || existing.source}.`);
-          return res.redirect(`/mods/${existing.id}`);
+          return res.redirect(`/projects/${existing.id}`);
         }
         if (resolved.resolved_fallback) {
           flash(req, "ok", "CurseForge metadata was unavailable; ModWatch matched the same project on Modrinth.");
@@ -187,11 +187,11 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
           creator_url: resolved.creator_url || "",
           creator_avatar_url: resolved.creator_avatar_url || "",
         });
-        return res.redirect(`/instances/${instance.id}/mods/choose?${params}`);
+        return res.redirect(`/instances/${instance.id}/projects/choose?${params}`);
       }
       if (/modrinth\.com|curseforge\.com|github\.com/i.test(suppliedUrl)) {
         flash(req, "error", "That project URL could not be resolved. Check the URL or keep it as a plain manual entry without a source link.");
-        return res.redirect(`/instances/${instance.id}/mods/new?manual=1`);
+        return res.redirect(`/instances/${instance.id}/projects/new?manual=1`);
       }
     }
     const kind = normalizeKind(req.body.kind);
@@ -226,7 +226,7 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
     };
     if (!payload.name) {
       flash(req, "error", "A project name is required.");
-      return res.redirect(`/instances/${instance.id}/mods/new?kind=${kind}`);
+      return res.redirect(`/instances/${instance.id}/projects/new?kind=${kind}`);
     }
     const op = isProgressOp(req.body.progress_op) ? req.body.progress_op : "";
     publishProgress(op, { stage: "save", message: "Saving the project baseline", percent: 30 });
@@ -234,7 +234,7 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
       const existing = await trackedProject(instance.id, payload);
       if (existing) {
         flash(req, "ok", `${existing.name} is already tracked in this instance from ${SOURCE[existing.source]?.label || existing.source}.`);
-        return res.redirect(`/mods/${existing.id}`);
+        return res.redirect(`/projects/${existing.id}`);
       }
       if (!payload.creator_name) {
         const meta = await projectMeta(payload.source, payload.project_id, kind);
@@ -294,7 +294,7 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/mods/:id", async (req, res, next) => {
+modsRouter.get("/projects/:id", async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT m.*, i.name AS instance_name, i.mc_version, i.loader, i.loader_version, i.id AS instance_id,
@@ -336,20 +336,20 @@ modsRouter.get("/mods/:id", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/mods/:id/check", async (req, res, next) => {
+modsRouter.post("/projects/:id/check", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
     if (!rows.length) return next();
     checkOne(id, { userId: req.session.user.id }).catch((err) => console.error("mod check:", err.message));
     flash(req, "ok", `Checking ${rows[0].name} now. Refresh in a moment.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/updated", async (req, res, next) => {
+modsRouter.post("/projects/:id/updated", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -357,7 +357,7 @@ modsRouter.post("/mods/:id/updated", async (req, res, next) => {
     if (!mod) return next();
     if (!mod.latest_version_id || mod.status !== "update_available") {
       flash(req, "error", "There is no newer version recorded for this mod.");
-      return res.redirect(req.get("referer") || `/mods/${id}`);
+      return res.redirect(req.get("referer") || `/projects/${id}`);
     }
     await markUpdated(mod);
     if (mod.source !== "manual" && mod.project_id && mod.latest_version_id) {
@@ -386,17 +386,17 @@ modsRouter.post("/mods/:id/updated", async (req, res, next) => {
       meta: { name: mod.name, from: mod.installed_version, to: mod.latest_version },
     });
     flash(req, "ok", `${mod.name} marked as updated to ${mod.latest_version}.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/update", async (req, res, next) => {
+modsRouter.post("/projects/:id/update", async (req, res, next) => {
   try {
     if (req.session.user.role !== "admin") {
       flash(req, "error", "Only an admin can download and update a mod.");
-      return res.redirect(req.get("referer") || `/mods/${intParam(req.params.id)}`);
+      return res.redirect(req.get("referer") || `/projects/${intParam(req.params.id)}`);
     }
     const id = intParam(req.params.id);
     const result = await updateModToLatest(id, { userId: req.session.user.id, verify: true });
@@ -406,14 +406,14 @@ modsRouter.post("/mods/:id/update", async (req, res, next) => {
         ? "The mod is frozen, so the new baseline is recorded without notices."
         : "Checked again: this is the newest allowed version.";
     flash(req, "ok", `${result.mod.name} updated from ${result.from} to ${result.to}. ${verified}`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     flash(req, "error", err.message || "The update could not be downloaded.");
-    res.redirect(req.get("referer") || `/mods/${intParam(req.params.id)}`);
+    res.redirect(req.get("referer") || `/projects/${intParam(req.params.id)}`);
   }
 });
 
-modsRouter.get("/mods/:id/versions", async (req, res, next) => {
+modsRouter.get("/projects/:id/versions", async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT m.*, i.mc_version AS instance_mc_version, i.loader AS instance_loader, i.name AS instance_name
@@ -478,7 +478,7 @@ modsRouter.get("/mods/:id/versions", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/mods/:id/version", async (req, res, next) => {
+modsRouter.post("/projects/:id/version", async (req, res, next) => {
   const id = intParam(req.params.id);
   const { rows } = await query("SELECT instance_id FROM mods WHERE id = $1", [id]);
   const fallback = rows[0] ? `/instances/${rows[0].instance_id}` : "/instances";
@@ -504,7 +504,7 @@ modsRouter.post("/mods/:id/version", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/mods/:id/snooze", async (req, res, next) => {
+modsRouter.post("/projects/:id/snooze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -512,7 +512,7 @@ modsRouter.post("/mods/:id/snooze", async (req, res, next) => {
     if (!mod) return next();
     if (!mod.latest_version_id) {
       flash(req, "error", "There is no version to snooze yet.");
-      return res.redirect(req.get("referer") || `/mods/${id}`);
+      return res.redirect(req.get("referer") || `/projects/${id}`);
     }
     await query(
       "UPDATE mods SET snoozed_version_id = $2, status = 'up_to_date' WHERE id = $1",
@@ -523,13 +523,13 @@ modsRouter.post("/mods/:id/snooze", async (req, res, next) => {
       meta: { name: mod.name, version: mod.latest_version },
     });
     flash(req, "ok", `${mod.latest_version} will not be announced again.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/unsnooze", async (req, res, next) => {
+modsRouter.post("/projects/:id/unsnooze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -543,13 +543,13 @@ modsRouter.post("/mods/:id/unsnooze", async (req, res, next) => {
       meta: { name: rows[0].name, version: rows[0].latest_version },
     });
     flash(req, "ok", `${rows[0].latest_version} is allowed to appear again.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/freeze", async (req, res, next) => {
+modsRouter.post("/projects/:id/freeze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -562,13 +562,13 @@ modsRouter.post("/mods/:id/freeze", async (req, res, next) => {
       meta: { name: rows[0].name, version: rows[0].installed_version },
     });
     flash(req, "ok", `${rows[0].name} is frozen at ${rows[0].installed_version}. No update notices will fire.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/unfreeze", async (req, res, next) => {
+modsRouter.post("/projects/:id/unfreeze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -582,13 +582,13 @@ modsRouter.post("/mods/:id/unfreeze", async (req, res, next) => {
       meta: { name: rows[0].name },
     });
     flash(req, "ok", `${rows[0].name} can report updates again.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/disable", async (req, res, next) => {
+modsRouter.post("/projects/:id/disable", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("UPDATE mods SET disabled = true WHERE id = $1 RETURNING *", [id]);
@@ -607,13 +607,13 @@ modsRouter.post("/mods/:id/disable", async (req, res, next) => {
       meta: { name: mod.name, version: mod.installed_version },
     });
     flash(req, warning ? "error" : "ok", `${mod.name} is disabled.${warning}`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/enable", async (req, res, next) => {
+modsRouter.post("/projects/:id/enable", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("UPDATE mods SET disabled = false WHERE id = $1 RETURNING *", [id]);
@@ -624,13 +624,13 @@ modsRouter.post("/mods/:id/enable", async (req, res, next) => {
       meta: { name: rows[0].name },
     });
     flash(req, "ok", `${rows[0].name} will load again.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/resolve", async (req, res, next) => {
+modsRouter.post("/projects/:id/resolve", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -640,7 +640,7 @@ modsRouter.post("/mods/:id/resolve", async (req, res, next) => {
     const resolved = await resolveProjectUrl(url);
     if (!resolved) {
       flash(req, "error", "That project URL was not recognised. Use a Modrinth, CurseForge or GitHub project page.");
-      return res.redirect(`/mods/${id}`);
+      return res.redirect(`/projects/${id}`);
     }
     const duplicate = await query(
       `SELECT id, name, source FROM mods
@@ -652,7 +652,7 @@ modsRouter.post("/mods/:id/resolve", async (req, res, next) => {
     if (duplicate.rows.length) {
       const other = duplicate.rows[0];
       flash(req, "error", `${mod.name} is already tracked from ${SOURCE[other.source]?.label || other.source}. Remove this manual duplicate first.`);
-      return res.redirect(`/mods/${id}`);
+      return res.redirect(`/projects/${id}`);
     }
     await query(
       `UPDATE mods SET source = $2, project_id = $3, project_url = $4,
@@ -666,13 +666,13 @@ modsRouter.post("/mods/:id/resolve", async (req, res, next) => {
     });
     checkOne(id, { userId: req.session.user.id }).catch(() => {});
     flash(req, "ok", `${mod.name} is now tracked from ${SOURCE[resolved.source]?.label || resolved.source}. A check is running.`);
-    res.redirect(`/mods/${id}`);
+    res.redirect(`/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/channel", async (req, res, next) => {
+modsRouter.post("/projects/:id/channel", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const policy = ["release", "beta", "alpha"].includes(req.body.channel_policy)
@@ -686,13 +686,13 @@ modsRouter.post("/mods/:id/channel", async (req, res, next) => {
       meta: { name: rows[0].name, channel_policy: policy },
     });
     flash(req, "ok", `Channel policy set to ${CHANNEL[policy]}.`);
-    res.redirect(req.get("referer") || `/mods/${id}`);
+    res.redirect(req.get("referer") || `/projects/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-modsRouter.post("/mods/:id/delete", async (req, res, next) => {
+modsRouter.post("/projects/:id/delete", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);

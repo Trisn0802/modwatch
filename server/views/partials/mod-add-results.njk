@@ -41,7 +41,7 @@
             <td class="hide-sm"><span class="source-label {{ result.source }}">{{ sourceIcon(result.source) }}{{ src.label }}</span></td>
             <td class="n hide-sm faint">{{ result.downloads | number }}</td>
             <td class="n">
-              <a class="btn sm" href="/instances/{{ instance.id }}/mods/choose?source={{ result.source }}&project_id={{ result.project_id | urlencode }}&kind={{ result.kind }}&name={{ result.name | urlencode }}&project_url={{ result.project_url | urlencode }}&icon_url={{ (result.icon_url or '') | urlencode }}&creator_name={{ result.creator_name | urlencode }}&creator_url={{ result.creator_url | urlencode }}&creator_avatar_url={{ (result.creator_avatar_url or '') | urlencode }}">Choose version</a>
+              <a class="btn sm" href="/instances/{{ instance.id }}/projects/choose?source={{ result.source }}&project_id={{ result.project_id | urlencode }}&kind={{ result.kind }}&name={{ result.name | urlencode }}&project_url={{ result.project_url | urlencode }}&icon_url={{ (result.icon_url or '') | urlencode }}&creator_name={{ result.creator_name | urlencode }}&creator_url={{ result.creator_url | urlencode }}&creator_avatar_url={{ (result.creator_avatar_url or '') | urlencode }}">Choose version</a>
             </td>
           </tr>
           {% endfor %}
@@ -66,7 +66,7 @@
           <span class="empty-icon">{{ icon('search') }}</span>
           <p class="empty-title">No project matched “{{ q }}”</p>
           <p class="empty-text">Check the spelling, or add a manual entry from the panel beside this list if the mod is private.</p>
-          <div class="empty-actions"><a class="btn" href="/instances/{{ instance.id }}/mods/new?manual=1">Add manually</a></div>
+          <div class="empty-actions"><a class="btn" href="/instances/{{ instance.id }}/projects/new?manual=1">Add manually</a></div>
         </div>
       </div>
     </div>
