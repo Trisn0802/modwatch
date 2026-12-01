@@ -1,13 +1,13 @@
 import express from "express";
 import bcrypt from "bcryptjs";
-import { query, withTransaction } from "../db.js";
-import { requireAdmin, flash, csrfValid } from "../middleware.js";
-import { logActivity } from "../activity.js";
-import { createNotifications } from "../notify.js";
-import { ROLE, USER_STATUS } from "../labels.js";
-import { avatarUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage } from "../uploads.js";
-import { discardPreview } from "../import.js";
-import { resolveRoleRequest } from "../role-requests.js";
+import { query, withTransaction } from "../../db.js";
+import { requireAdmin, flash, csrfValid } from "../../middleware.js";
+import { logActivity } from "../../activity.js";
+import { createNotifications } from "../../notify.js";
+import { ROLE, USER_STATUS } from "../../labels.js";
+import { avatarUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage } from "../../uploads.js";
+import { discardPreview } from "../../import.js";
+import { resolveRoleRequest } from "../../role-requests.js";
 
 export const usersRouter = express.Router();
 
@@ -28,7 +28,7 @@ usersRouter.get("/users", async (req, res, next) => {
     const { rows: admins } = await query(
       "SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND status = 'active'"
     );
-    res.render("pages/users.njk", {
+    res.render("admin/users.njk", {
       page: "users", title: "Users", users: await listUsers(), roles: ROLE, statusLabels: USER_STATUS,
       activeAdminCount: admins[0]?.n || 0,
     });
@@ -38,7 +38,7 @@ usersRouter.get("/users", async (req, res, next) => {
 });
 
 usersRouter.get("/users/new", (req, res) => {
-  res.render("pages/user-form.njk", {
+  res.render("admin/user-form.njk", {
     page: "users", title: "New user", account: null, roles: ROLE, error: null,
   });
 });
@@ -59,7 +59,7 @@ usersRouter.post("/users", async (req, res, next) => {
     const password = String(req.body.password || "");
     if (!name || !email.includes("@") || password.length < 8) {
       await removeUpload(uploadPath(req.file, "avatars"));
-      return res.status(400).render("pages/user-form.njk", {
+      return res.status(400).render("admin/user-form.njk", {
         page: "users", title: "New user", account: req.body, roles: ROLE,
         error: "Name, a valid email and a password of at least 8 characters are required.",
       });
@@ -67,7 +67,7 @@ usersRouter.post("/users", async (req, res, next) => {
     const exists = await query("SELECT 1 FROM users WHERE email = $1", [email]);
     if (exists.rows.length) {
       await removeUpload(uploadPath(req.file, "avatars"));
-      return res.status(409).render("pages/user-form.njk", {
+      return res.status(409).render("admin/user-form.njk", {
         page: "users", title: "New user", account: req.body, roles: ROLE,
         error: "An account with that email already exists.",
       });
@@ -76,7 +76,7 @@ usersRouter.post("/users", async (req, res, next) => {
     try {
       avatarPath = await finalizeImage(req.file, "avatars");
     } catch (err) {
-      return res.status(400).render("pages/user-form.njk", {
+      return res.status(400).render("admin/user-form.njk", {
         page: "users", title: "New user", account: req.body, roles: ROLE, error: uploadMessage(err),
       });
     }
@@ -143,7 +143,7 @@ usersRouter.get("/users/:id/edit", async (req, res, next) => {
   try {
     const { rows } = await query("SELECT * FROM users WHERE id = $1", [Number.parseInt(req.params.id, 10)]);
     if (!rows.length) return next();
-    res.render("pages/user-form.njk", {
+    res.render("admin/user-form.njk", {
       page: "users", title: `Edit ${rows[0].name}`, account: rows[0], roles: ROLE, error: null,
     });
   } catch (err) {
@@ -193,7 +193,7 @@ usersRouter.post("/users/:id", async (req, res, next) => {
     }
     if (!name || !email.includes("@")) {
       await cleanup();
-      return res.status(400).render("pages/user-form.njk", {
+      return res.status(400).render("admin/user-form.njk", {
         page: "users", title: `Edit ${account.name}`, account: { ...account, ...req.body }, roles: ROLE,
         error: "A name and a valid email are required.",
       });
@@ -201,7 +201,7 @@ usersRouter.post("/users/:id", async (req, res, next) => {
     const duplicate = await query("SELECT 1 FROM users WHERE email = $1 AND id <> $2", [email, id]);
     if (duplicate.rows.length) {
       await cleanup();
-      return res.status(409).render("pages/user-form.njk", {
+      return res.status(409).render("admin/user-form.njk", {
         page: "users", title: `Edit ${account.name}`, account: { ...account, ...req.body }, roles: ROLE,
         error: "Another account already uses that email.",
       });

@@ -54,7 +54,7 @@ syncRouter.get("/settings/sync", requireAdmin, async (req, res, next) => {
       const { rows } = await query("SELECT * FROM sync_connections WHERE id = $1", [intParam(req.query.edit)]);
       editConnection = rows[0] || null;
     }
-    res.render("pages/settings-sync.njk", {
+    res.render("admin/settings-sync.njk", {
       page: "settings",
       section: "sync",
       title: "Sync",
@@ -71,7 +71,7 @@ syncRouter.get("/settings/sync", requireAdmin, async (req, res, next) => {
 syncRouter.post("/settings/sync", requireAdmin, async (req, res, next) => {
   try {
     if (!syncKeyReady()) {
-      return res.status(400).render("pages/settings-sync.njk", {
+      return res.status(400).render("admin/settings-sync.njk", {
         page: "settings", section: "sync", title: "Sync", connections: await syncConnectionList(),
         editConnection: null, keyReady: false,
         error: "Set SYNC_SECRET_KEY in .env before saving credentials.",
@@ -89,7 +89,7 @@ syncRouter.post("/settings/sync", requireAdmin, async (req, res, next) => {
       ? !name || !config.panelUrl || !apiKey
       : !name || !config.host || !config.username || (!password && !privateKey);
     if (invalid) {
-      return res.status(400).render("pages/settings-sync.njk", {
+      return res.status(400).render("admin/settings-sync.njk", {
         page: "settings", section: "sync", title: "Sync", connections: await syncConnectionList(),
         editConnection: null, keyReady: true,
         error: driver === "pterodactyl"
@@ -129,11 +129,11 @@ syncRouter.post("/settings/sync/:id", requireAdmin, async (req, res, next) => {
     const passphrase = String(req.body.passphrase || "");
     const ampPassword = String(req.body.amp_password || "");
     const apiKey = String(req.body.api_key || "").trim();
-    let secretEnc = existing.secret_enc;
+    let enc = existing.secret_enc;
     if (password || privateKey || passphrase || ampPassword || apiKey) {
       let prior = {};
       try { prior = existing.secret_enc ? decryptSecret(existing.secret_enc) : {}; } catch {}
-      secretEnc = encryptSecret({
+      enc = encryptSecret({
         password: password || prior.password || "",
         privateKey: privateKey || prior.privateKey || "",
         passphrase: passphrase || prior.passphrase || "",
@@ -143,7 +143,7 @@ syncRouter.post("/settings/sync/:id", requireAdmin, async (req, res, next) => {
     }
     await query(
       "UPDATE sync_connections SET name = $2, driver = $3, config = $4::jsonb, secret_enc = $5 WHERE id = $1",
-      [id, String(req.body.name || existing.name).trim(), driver, JSON.stringify(config), secretEnc]
+      [id, String(req.body.name || existing.name).trim(), driver, JSON.stringify(config), enc]
     );
     flash(req, "ok", "Connection updated.");
     res.redirect("/settings/sync");

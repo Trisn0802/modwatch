@@ -1,19 +1,19 @@
 import express from "express";
-import { query, withTransaction } from "../db.js";
-import { requireAdmin, flash } from "../middleware.js";
-import { createNotifications } from "../notify.js";
-import { logActivity } from "../activity.js";
-import { insertMod } from "../mod-service.js";
-import { checkOne } from "../checker.js";
-import { LOADER, SOURCE } from "../labels.js";
-import { loadPreview, discardPreview, createInstanceFromPreview, applyTreeSelection } from "../import.js";
-import { applyPackUpdate, saveUpdateResult } from "../pack-update.js";
-import { instanceById } from "../queries.js";
-import { checkInstance } from "../checker.js";
+import { query, withTransaction } from "../../db.js";
+import { requireAdmin, flash } from "../../middleware.js";
+import { createNotifications } from "../../notify.js";
+import { logActivity } from "../../activity.js";
+import { insertMod } from "../../mod-service.js";
+import { checkOne } from "../../checker.js";
+import { LOADER, SOURCE } from "../../labels.js";
+import { loadPreview, discardPreview, createInstanceFromPreview, applyTreeSelection } from "../../import.js";
+import { applyPackUpdate, saveUpdateResult } from "../../pack-update.js";
+import { instanceById } from "../../queries.js";
+import { checkInstance } from "../../checker.js";
 import {
   decidedImportRequests, expireImportRequests, importRequestById, pendingImportRequests,
-} from "../import-requests.js";
-import { decidedRoleRequests, pendingRoleRequests } from "../role-requests.js";
+} from "../../import-requests.js";
+import { decidedRoleRequests, pendingRoleRequests } from "../../role-requests.js";
 
 export const approvalsRouter = express.Router();
 
@@ -44,7 +44,7 @@ approvalsRouter.get("/approvals", async (req, res, next) => {
         ORDER BY r.decided_at DESC NULLS LAST
         LIMIT 15`
     );
-    res.render("pages/approvals.njk", {
+    res.render("admin/approvals.njk", {
       page: "approvals",
       title: "Approvals",
       pending,
@@ -255,6 +255,7 @@ approvalsRouter.get("/approvals/imports/:id", async (req, res, next) => {
       flash(req, "error", "The uploaded pack expired. Ask the member to upload it again.");
       return res.redirect("/approvals");
     }
+    const reviewKey = request.token;
     if (request.mode === "update") {
       const instance = await instanceById(request.instance_id);
       if (!instance) {
@@ -267,7 +268,7 @@ approvalsRouter.get("/approvals/imports/:id", async (req, res, next) => {
         instance,
         preview,
         diff: preview.diff,
-        token: request.token,
+        token: reviewKey,
         reviewRequest: request,
         isAdmin: true,
         selectedProjects: request.selected_projects || {},
@@ -283,7 +284,7 @@ approvalsRouter.get("/approvals/imports/:id", async (req, res, next) => {
       page: "approvals",
       title: `Review ${preview.pack.name}`,
       preview,
-      token: request.token,
+      token: reviewKey,
       reviewRequest: request,
       request,
       isAdmin: true,
