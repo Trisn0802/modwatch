@@ -28,23 +28,23 @@ import {
 } from "./labels.js";
 import { KINDS, KIND_ORDER, kindLabel, kindPlural, kindFolder } from "./kinds.js";
 
-import { authRouter } from "./routes/auth.js";
-import { dashboardRouter } from "./routes/dashboard.js";
-import { instancesRouter } from "./routes/instances.js";
-import { clientCheckRouter } from "./routes/client-check.js";
-import { modsRouter } from "./routes/mods.js";
-import { importsRouter } from "./routes/imports.js";
+import { authRouter } from "./routes/app/auth.js";
+import { dashboardRouter } from "./routes/app/dashboard.js";
+import { instancesRouter } from "./routes/app/instances.js";
+import { clientCheckRouter } from "./routes/app/client-check.js";
+import { projectsRouter } from "./routes/app/projects.js";
+import { importsRouter } from "./routes/app/imports.js";
 import { approvalsRouter } from "./routes/admin/approvals.js";
-import { notificationsRouter } from "./routes/notifications.js";
-import { activityRouter } from "./routes/activity.js";
+import { notificationsRouter } from "./routes/app/notifications.js";
+import { activityRouter } from "./routes/app/activity.js";
 import { settingsRouter } from "./routes/admin/settings.js";
-import { settingsAccountRouter } from "./routes/settings-account.js";
+import { settingsAccountRouter } from "./routes/app/settings-account.js";
 import { usersRouter } from "./routes/admin/users.js";
-import { searchRouter } from "./routes/search.js";
-import { syncRouter } from "./routes/sync.js";
-import { eventsRouter } from "./routes/events.js";
-import { progressRouter } from "./routes/progress.js";
-import { publicRouter } from "./routes/public.js";
+import { searchRouter } from "./routes/app/search.js";
+import { syncRouter } from "./routes/app/sync.js";
+import { eventsRouter } from "./routes/app/events.js";
+import { progressRouter } from "./routes/app/progress.js";
+import { publicRouter } from "./routes/app/public.js";
 import { authorizeChannel, broadcastRefresh, realtimeConfig, realtimeEnabled } from "./realtime.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -355,7 +355,7 @@ app.use(dashboardRouter);
 app.use(instancesRouter);
 app.use(clientCheckRouter);
 app.use(importsRouter);
-app.use(modsRouter);
+app.use(projectsRouter);
 app.use(approvalsRouter);
 app.use(notificationsRouter);
 app.use(activityRouter);
@@ -366,7 +366,7 @@ app.use(usersRouter);
 app.use(searchRouter);
 
 app.use((req, res) => {
-  res.status(404).render("pages/404.njk", { page: "", title: "Not found" });
+  res.status(404).render("app/404.njk", { page: "", title: "Not found" });
 });
 
 app.use((err, req, res, next) => {
@@ -382,7 +382,7 @@ app.use((err, req, res, next) => {
   res.locals.baseUrl = res.locals.baseUrl || config.appUrl || `${req.protocol}://${req.get("host")}`;
   res.locals.notifHref = res.locals.notifHref || notificationHref;
   res.locals.scheduler = res.locals.scheduler || schedulerState();
-  res.status(500).render("pages/500.njk", {
+  res.status(500).render("app/500.njk", {
     page: "",
     title: "Something went wrong",
     message: config.nodeEnv === "production" ? "The request could not be completed." : err.message,

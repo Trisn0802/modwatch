@@ -48,7 +48,7 @@ usersRouter.post("/users", async (req, res, next) => {
     await receiveUpload(avatarUpload, req, res);
     if (!csrfValid(req)) {
       await removeUpload(uploadPath(req.file, "avatars"));
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });
@@ -156,7 +156,7 @@ usersRouter.post("/users/:id", async (req, res, next) => {
     await receiveUpload(avatarUpload, req, res);
     if (!csrfValid(req)) {
       await removeUpload(uploadPath(req.file, "avatars"));
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });

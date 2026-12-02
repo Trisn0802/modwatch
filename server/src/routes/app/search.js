@@ -1,8 +1,8 @@
 import express from "express";
-import { query } from "../db.js";
-import { initials, modIcon } from "../helpers.js";
-import { STATUS, LOADER } from "../labels.js";
-import { KIND_ORDER, isKind, kindLabel } from "../kinds.js";
+import { query } from "../../db.js";
+import { initials, modIcon } from "../../helpers.js";
+import { STATUS, LOADER } from "../../labels.js";
+import { KIND_ORDER, isKind, kindLabel } from "../../kinds.js";
 
 export const searchRouter = express.Router();
 
@@ -86,7 +86,7 @@ searchRouter.get("/search", async (req, res, next) => {
         [like]
       ));
     }
-    res.render("pages/search.njk", {
+    res.render("app/search.njk", {
       page: "search",
       title: q ? `Search: ${q}` : "Search",
       q,

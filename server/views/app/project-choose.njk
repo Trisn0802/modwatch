@@ -43,7 +43,7 @@
       </div>
     </div>
     <div class="panel-body">
-      <form class="form" method="post" action="/instances/{{ instance.id }}/mods"
+      <form class="form" method="post" action="/instances/{{ instance.id }}/projects"
       data-progress-title="Tracking {{ name }}"
       data-progress-message="Saving the installed version, then starting a source check."
       data-progress-steps="Save the project|Download the installed file|Record the baseline|Refresh the instance"
@@ -92,7 +92,7 @@
     </div>
 
     {% if versions.length %}
-    <form method="post" action="/instances/{{ instance.id }}/mods" data-version-form
+    <form method="post" action="/instances/{{ instance.id }}/projects" data-version-form
       data-progress-title="Tracking {{ name }}"
       data-progress-message="Saving the installed version, then starting a source check."
       data-progress-steps="Save the project|Download the installed file|Record the baseline|Refresh the instance"

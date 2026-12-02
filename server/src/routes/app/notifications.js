@@ -1,9 +1,9 @@
 import express from "express";
-import { query } from "../db.js";
-import { notificationsFor, notificationHref } from "../queries.js";
-import { unreadCount, notificationFeed } from "../notify.js";
-import { relative } from "../helpers.js";
-import { flash } from "../middleware.js";
+import { query } from "../../db.js";
+import { notificationsFor, notificationHref } from "../../queries.js";
+import { unreadCount, notificationFeed } from "../../notify.js";
+import { relative } from "../../helpers.js";
+import { flash } from "../../middleware.js";
 
 export const notificationsRouter = express.Router();
 
@@ -12,7 +12,7 @@ notificationsRouter.get("/notifications", async (req, res, next) => {
     const filter = req.query.filter === "unread" ? "unread" : "all";
     const items = await notificationsFor(req.session.user.id, { filter });
     const unread = await unreadCount(req.session.user.id);
-    res.render("pages/notifications.njk", {
+    res.render("app/notifications.njk", {
       page: "notifications",
       title: "Notifications",
       items,

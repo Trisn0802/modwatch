@@ -3,7 +3,7 @@ import { query, withTransaction } from "../../db.js";
 import { requireAdmin, flash } from "../../middleware.js";
 import { createNotifications } from "../../notify.js";
 import { logActivity } from "../../activity.js";
-import { insertMod } from "../../mod-service.js";
+import { insertMod } from "../../project-service.js";
 import { checkOne } from "../../checker.js";
 import { LOADER, SOURCE } from "../../labels.js";
 import { loadPreview, discardPreview, createInstanceFromPreview, applyTreeSelection } from "../../import.js";
@@ -262,7 +262,7 @@ approvalsRouter.get("/approvals/imports/:id", async (req, res, next) => {
         flash(req, "error", "The instance for that update no longer exists.");
         return res.redirect("/approvals");
       }
-      return res.render("pages/import-update-preview.njk", {
+      return res.render("app/import-update-preview.njk", {
         page: "approvals",
         title: `Review update for ${instance.name}`,
         instance,
@@ -280,7 +280,7 @@ approvalsRouter.get("/approvals/imports/:id", async (req, res, next) => {
       "SELECT id, name, mc_version, loader FROM instances WHERE lower(name) = lower($1) AND loader = $2",
       [preview.pack.name, preview.pack.loader]
     );
-    res.render("pages/import-preview.njk", {
+    res.render("app/import-preview.njk", {
       page: "approvals",
       title: `Review ${preview.pack.name}`,
       preview,

@@ -1,6 +1,6 @@
 import express from "express";
 
-import { isProgressOp, subscribeProgress } from "../progress.js";
+import { isProgressOp, subscribeProgress } from "../../progress.js";
 
 export const progressRouter = express.Router();
 

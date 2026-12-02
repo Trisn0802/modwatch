@@ -3,27 +3,27 @@ import crypto from "node:crypto";
 import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
-import { config } from "../config.js";
-import { query, withTransaction } from "../db.js";
-import { instanceById, instanceStats, unknownMods } from "../queries.js";
-import { checkInstance } from "../checker.js";
-import { logActivity } from "../activity.js";
-import { flash, csrfValid } from "../middleware.js";
-import { SOURCE, STATUS } from "../labels.js";
-import { resolveProjectUrl } from "../sources/index.js";
-import { KIND_ORDER, isKind, kindPlural } from "../kinds.js";
-import { instanceUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage, instanceFileAbsolute } from "../uploads.js";
-import { buildExport, latestExport, getExportByToken, removeInstanceFiles, ensureStoredJar } from "../export.js";
-import { updateAllInInstance } from "../updater.js";
-import { listModsForZip, streamModZip } from "../mod-zip.js";
-import { buildFileTree, contentTypeFor, instanceFileByPath, listInstanceFiles } from "../instance-files.js";
-import { parseMrpack, savePreview, loadPreview, discardPreview } from "../import.js";
-import { applyPackUpdate, buildPackUpdate, loadUpdateResult, saveUpdateResult } from "../pack-update.js";
-import { receivePackUpload } from "../pack-upload.js";
-import { createImportRequest } from "../import-requests.js";
-import { createNotifications } from "../notify.js";
-import { failProgress, finishProgress, isProgressOp, publishProgress } from "../progress.js";
-import { getPublishPreview, isValidVersionNumber, parseProjectInput, publishBlockedReason, publishToModrinth } from "../modrinth-publish.js";
+import { config } from "../../config.js";
+import { query, withTransaction } from "../../db.js";
+import { instanceById, instanceStats, unknownMods } from "../../queries.js";
+import { checkInstance } from "../../checker.js";
+import { logActivity } from "../../activity.js";
+import { flash, csrfValid } from "../../middleware.js";
+import { SOURCE, STATUS } from "../../labels.js";
+import { resolveProjectUrl } from "../../sources/index.js";
+import { KIND_ORDER, isKind, kindPlural } from "../../kinds.js";
+import { instanceUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage, instanceFileAbsolute } from "../../uploads.js";
+import { buildExport, latestExport, getExportByToken, removeInstanceFiles, ensureStoredJar } from "../../export.js";
+import { updateAllInInstance } from "../../updater.js";
+import { listModsForZip, streamModZip } from "../../project-zip.js";
+import { buildFileTree, contentTypeFor, instanceFileByPath, listInstanceFiles } from "../../instance-files.js";
+import { parseMrpack, savePreview, loadPreview, discardPreview } from "../../import.js";
+import { applyPackUpdate, buildPackUpdate, loadUpdateResult, saveUpdateResult } from "../../pack-update.js";
+import { receivePackUpload } from "../../pack-upload.js";
+import { createImportRequest } from "../../import-requests.js";
+import { createNotifications } from "../../notify.js";
+import { failProgress, finishProgress, isProgressOp, publishProgress } from "../../progress.js";
+import { getPublishPreview, isValidVersionNumber, parseProjectInput, publishBlockedReason, publishToModrinth } from "../../modrinth-publish.js";
 
 export const instancesRouter = express.Router();
 
@@ -70,14 +70,14 @@ instancesRouter.get("/instances", async (req, res, next) => {
        FROM instances i LEFT JOIN mods m ON m.instance_id = i.id
        GROUP BY i.id ORDER BY i.name`
     );
-    res.render("pages/instances.njk", { page: "instances", title: "Instances", instances: rows });
+    res.render("app/instances.njk", { page: "instances", title: "Instances", instances: rows });
   } catch (err) {
     next(err);
   }
 });
 
 instancesRouter.get("/instances/new", (req, res) => {
-  res.render("pages/instance-form.njk", {
+  res.render("app/instance-form.njk", {
     page: "instances",
     title: "New instance",
     instance: null,
@@ -91,7 +91,7 @@ instancesRouter.post("/instances", async (req, res, next) => {
     await receiveUpload(instanceUpload, req, res);
     if (!csrfValid(req)) {
       await removeUpload(uploadPath(req.file, "instances"));
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });
@@ -104,7 +104,7 @@ instancesRouter.post("/instances", async (req, res, next) => {
     const notes = String(req.body.notes || "").trim();
     if (!name || !mcVersion || !LOADERS.includes(loader)) {
       await removeUpload(uploadPath(req.file, "instances"));
-      return res.status(400).render("pages/instance-form.njk", {
+      return res.status(400).render("app/instance-form.njk", {
         page: "instances", title: "New instance", instance: req.body, loaders: LOADERS,
         error: "Name, Minecraft version and a valid loader are required.",
       });
@@ -112,7 +112,7 @@ instancesRouter.post("/instances", async (req, res, next) => {
     const exists = await query("SELECT 1 FROM instances WHERE name = $1", [name]);
     if (exists.rows.length) {
       await removeUpload(uploadPath(req.file, "instances"));
-      return res.status(409).render("pages/instance-form.njk", {
+      return res.status(409).render("app/instance-form.njk", {
         page: "instances", title: "New instance", instance: req.body, loaders: LOADERS,
         error: "An instance with that name already exists.",
       });
@@ -121,7 +121,7 @@ instancesRouter.post("/instances", async (req, res, next) => {
     try {
       imagePath = await finalizeImage(req.file, "instances");
     } catch (err) {
-      return res.status(400).render("pages/instance-form.njk", {
+      return res.status(400).render("app/instance-form.njk", {
         page: "instances", title: "New instance", instance: req.body, loaders: LOADERS,
         error: uploadMessage(err),
       });
@@ -240,7 +240,7 @@ instancesRouter.get("/instances/:id", async (req, res, next) => {
       href: instanceHref(instance.id, { status: tab.key, kinds, sources, q }),
     }));
 
-    res.render("pages/instance.njk", {
+    res.render("app/instance.njk", {
       page: "instances",
       title: instance.name,
       instance,
@@ -282,7 +282,7 @@ instancesRouter.get("/instances/:id/files", async (req, res, next) => {
     if (!instance) return next();
     const files = await listInstanceFiles(instance.id);
     const tree = buildFileTree(instance.id, files);
-    res.render("pages/instance-files.njk", {
+    res.render("app/instance-files.njk", {
       page: "instances",
       title: `${instance.name} files`,
       instance,
@@ -336,7 +336,7 @@ instancesRouter.get("/instances/:id/import", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
-    res.render("pages/import-update.njk", {
+    res.render("app/import-update.njk", {
       page: "instances",
       title: `Update ${instance.name}`,
       instance,
@@ -352,7 +352,7 @@ instancesRouter.get("/instances/:id/import", async (req, res, next) => {
 instancesRouter.post("/instances/:id/import/upload", async (req, res, next) => {
   const instance = await instanceById(intParam(req.params.id)).catch(() => null);
   if (!instance) return next();
-  const renderError = (message, status = 400) => res.status(status).render("pages/import-update.njk", {
+  const renderError = (message, status = 400) => res.status(status).render("app/import-update.njk", {
     page: "instances", title: `Update ${instance.name}`, instance,
     maxUploadMb: config.maxUploadMb, approvalRequired: req.session.user.role !== "admin", error: message,
   });
@@ -360,7 +360,7 @@ instancesRouter.post("/instances/:id/import/upload", async (req, res, next) => {
     await receivePackUpload(req, res);
     if (!csrfValid(req)) {
       if (req.file) await fs.promises.rm(req.file.path, { force: true });
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });
@@ -420,7 +420,7 @@ instancesRouter.get("/instances/:id/import/result/:token", async (req, res, next
       flash(req, "error", "That update result is no longer available.");
       return res.redirect(`/instances/${instance.id}`);
     }
-    res.render("pages/import-update-result.njk", {
+    res.render("app/import-update-result.njk", {
       page: "instances",
       title: `Update ${instance.name}`,
       instance,
@@ -441,7 +441,7 @@ instancesRouter.get("/instances/:id/import/:token", async (req, res, next) => {
       return res.redirect(`/instances/${instance.id}/import`);
     }
     if (preview.uploaded_by && req.session.user.role !== "admin" && preview.uploaded_by !== req.session.user.id) return next();
-    res.render("pages/import-update-preview.njk", {
+    res.render("app/import-update-preview.njk", {
       page: "instances",
       title: `Update ${instance.name}`,
       instance,
@@ -464,7 +464,7 @@ instancesRouter.post("/instances/:id/import/:token/apply", async (req, res, next
   const op = isProgressOp(req.body.progress_op) ? req.body.progress_op : "";
   try {
     if (!csrfValid(req)) {
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });
@@ -548,7 +548,7 @@ instancesRouter.get("/instances/:id/edit", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
-    res.render("pages/instance-form.njk", {
+    res.render("app/instance-form.njk", {
       page: "instances", title: `Edit ${instance.name}`, instance, loaders: LOADERS, error: null,
     });
   } catch (err) {
@@ -561,7 +561,7 @@ instancesRouter.post("/instances/:id", async (req, res, next) => {
     await receiveUpload(instanceUpload, req, res);
     if (!csrfValid(req)) {
       await removeUpload(uploadPath(req.file, "instances"));
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });
@@ -579,7 +579,7 @@ instancesRouter.post("/instances/:id", async (req, res, next) => {
     const notes = String(req.body.notes || "").trim();
     if (!name || !mcVersion || !LOADERS.includes(loader)) {
       await removeUpload(uploadPath(req.file, "instances"));
-      return res.status(400).render("pages/instance-form.njk", {
+      return res.status(400).render("app/instance-form.njk", {
         page: "instances", title: `Edit ${instance.name}`, instance: { ...instance, ...req.body },
         loaders: LOADERS, error: "Name, Minecraft version and a valid loader are required.",
       });
@@ -589,7 +589,7 @@ instancesRouter.post("/instances/:id", async (req, res, next) => {
       try {
         imagePath = await finalizeImage(req.file, "instances");
       } catch (err) {
-        return res.status(400).render("pages/instance-form.njk", {
+        return res.status(400).render("app/instance-form.njk", {
           page: "instances", title: `Edit ${instance.name}`, instance: { ...instance, ...req.body },
           loaders: LOADERS, error: uploadMessage(err),
         });

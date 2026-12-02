@@ -1,19 +1,19 @@
 import express from "express";
 import bcrypt from "bcryptjs";
-import { query } from "../db.js";
-import { createRoleRequest } from "../role-requests.js";
-import { broadcastRefresh } from "../realtime.js";
-import { flash, csrfValid } from "../middleware.js";
-import { createNotifications } from "../notify.js";
-import { logActivity } from "../activity.js";
-import { avatarUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage } from "../uploads.js";
+import { query } from "../../db.js";
+import { createRoleRequest } from "../../role-requests.js";
+import { broadcastRefresh } from "../../realtime.js";
+import { flash, csrfValid } from "../../middleware.js";
+import { createNotifications } from "../../notify.js";
+import { logActivity } from "../../activity.js";
+import { avatarUpload, receiveUpload, uploadPath, removeUpload, uploadMessage, finalizeImage } from "../../uploads.js";
 
 export const settingsAccountRouter = express.Router();
 
 settingsAccountRouter.get("/settings/account", async (req, res, next) => {
   try {
     const { rows } = await query("SELECT * FROM users WHERE id = $1", [req.session.user.id]);
-    res.render("pages/settings-account.njk", {
+    res.render("app/settings-account.njk", {
       page: "settings",
       title: "Account",
       section: "account",
@@ -29,7 +29,7 @@ settingsAccountRouter.post("/settings/account", async (req, res, next) => {
     await receiveUpload(avatarUpload, req, res);
     if (!csrfValid(req)) {
       await removeUpload(uploadPath(req.file, "avatars"));
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });

@@ -1,10 +1,10 @@
 import express from "express";
-import { instanceSummaries, unknownCounts, overviewStats, updatesByDay, monthlyActivity, recentCheckRuns } from "../queries.js";
-import { recentActivity } from "../activity.js";
-import { getSettings, nextCheckAt } from "../settings.js";
-import { checkAll } from "../checker.js";
-import { schedulerState } from "../scheduler.js";
-import { flash } from "../middleware.js";
+import { instanceSummaries, unknownCounts, overviewStats, updatesByDay, monthlyActivity, recentCheckRuns } from "../../queries.js";
+import { recentActivity } from "../../activity.js";
+import { getSettings, nextCheckAt } from "../../settings.js";
+import { checkAll } from "../../checker.js";
+import { schedulerState } from "../../scheduler.js";
+import { flash } from "../../middleware.js";
 
 export const dashboardRouter = express.Router();
 
@@ -31,7 +31,7 @@ dashboardRouter.get("/", async (req, res, next) => {
       return !latest || new Date(i.last_checked_at) > new Date(latest) ? i.last_checked_at : latest;
     }, null);
 
-    res.render("pages/dashboard.njk", {
+    res.render("app/dashboard.njk", {
       page: "dashboard",
       title: "Overview",
       instances,

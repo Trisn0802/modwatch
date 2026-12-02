@@ -1,17 +1,17 @@
 import express from "express";
 
-import { query } from "../db.js";
-import { flash, requireAdmin } from "../middleware.js";
-import { instanceById } from "../queries.js";
-import { decryptSecret, encryptSecret, syncKeyReady } from "../sync/crypto.js";
-import { createNotifications } from "../notify.js";
-import { scanTarget, syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForInstance, testSyncConnection } from "../sync/index.js";
-import { applyTarget, restartTarget } from "../sync/apply.js";
-import { deleteBackupFolders } from "../sync/backups.js";
-import { ampConfigured } from "../sync/drivers/amp.js";
-import { pterodactylConfigured } from "../sync/drivers/pterodactyl.js";
-import { normalizeFingerprint } from "../sync/drivers/sftp.js";
-import { finishProgress, failProgress, isProgressOp, publishProgress } from "../progress.js";
+import { query } from "../../db.js";
+import { flash, requireAdmin } from "../../middleware.js";
+import { instanceById } from "../../queries.js";
+import { decryptSecret, encryptSecret, syncKeyReady } from "../../sync/crypto.js";
+import { createNotifications } from "../../notify.js";
+import { scanTarget, syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForInstance, testSyncConnection } from "../../sync/index.js";
+import { applyTarget, restartTarget } from "../../sync/apply.js";
+import { deleteBackupFolders } from "../../sync/backups.js";
+import { ampConfigured } from "../../sync/drivers/amp.js";
+import { pterodactylConfigured } from "../../sync/drivers/pterodactyl.js";
+import { normalizeFingerprint } from "../../sync/drivers/sftp.js";
+import { finishProgress, failProgress, isProgressOp, publishProgress } from "../../progress.js";
 
 export const syncRouter = express.Router();
 
@@ -198,7 +198,7 @@ syncRouter.get("/instances/:id/servers", async (req, res, next) => {
     if (!instance) return next();
     const targets = await syncTargetsForInstance(instance.id);
     const connections = req.session.user.role === "admin" ? await syncConnectionList() : [];
-    res.render("pages/instance-servers.njk", {
+    res.render("app/instance-servers.njk", {
       page: "instances",
       title: `${instance.name} servers`,
       instance,
@@ -360,7 +360,7 @@ syncRouter.get("/instances/:id/servers/:targetId", async (req, res, next) => {
     const powerReady = connection.driver === "pterodactyl"
       ? pterodactylConfigured(connection) && Boolean(target.remote_ref)
       : ampConfigured(connection);
-    res.render("pages/instance-sync-diff.njk", {
+    res.render("app/instance-sync-diff.njk", {
       page: "instances",
       title: `${instance.name} · ${target.name}`,
       instance,
@@ -587,7 +587,7 @@ syncRouter.get("/sync-jobs/:id", requireAdmin, async (req, res, next) => {
     const job = rows[0];
     if (!job) return next();
     const { rows: items } = await query("SELECT * FROM sync_job_items WHERE job_id = $1 ORDER BY id", [job.id]);
-    res.render("pages/sync-job.njk", {
+    res.render("app/sync-job.njk", {
       page: "instances",
       title: `Sync job ${job.id}`,
       job,

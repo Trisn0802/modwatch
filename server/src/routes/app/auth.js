@@ -1,14 +1,14 @@
 import express from "express";
 import bcrypt from "bcryptjs";
-import { query } from "../db.js";
-import { logActivity } from "../activity.js";
-import { loginAllowed, noteLoginFailure, clearLoginFailures } from "../middleware.js";
+import { query } from "../../db.js";
+import { logActivity } from "../../activity.js";
+import { loginAllowed, noteLoginFailure, clearLoginFailures } from "../../middleware.js";
 
 export const authRouter = express.Router();
 
 authRouter.get("/login", (req, res) => {
   if (req.session.user) return res.redirect("/");
-  res.render("pages/login.njk", {
+  res.render("app/login.njk", {
     layout: "auth-layout.njk",
     page: "login",
     title: "Sign in",
@@ -20,7 +20,7 @@ authRouter.get("/login", (req, res) => {
 
 authRouter.get("/register", (req, res) => {
   if (req.session.user) return res.redirect("/");
-  res.render("pages/register.njk", {
+  res.render("app/register.njk", {
     layout: "auth-layout.njk",
     page: "register",
     title: "Create account",
@@ -36,7 +36,7 @@ authRouter.post("/register", async (req, res, next) => {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
     const confirm = String(req.body.confirm || "");
-    const renderError = (message, status = 400) => res.status(status).render("pages/register.njk", {
+    const renderError = (message, status = 400) => res.status(status).render("app/register.njk", {
       layout: "auth-layout.njk",
       page: "register",
       title: "Create account",
@@ -79,7 +79,7 @@ authRouter.post("/register", async (req, res, next) => {
     });
   } catch (err) {
     if (err.code === "23505") {
-      return res.status(409).render("pages/register.njk", {
+      return res.status(409).render("app/register.njk", {
         layout: "auth-layout.njk", page: "register", title: "Create account",
         error: "An account with that email already exists. Sign in instead.",
         name: String(req.body.name || ""), email: String(req.body.email || ""),
@@ -97,7 +97,7 @@ authRouter.post("/login", async (req, res, next) => {
     const key = `${req.ip}:${email}`;
 
     const fail = async (message) =>
-      res.status(401).render("pages/login.njk", {
+      res.status(401).render("app/login.njk", {
         layout: "auth-layout.njk",
         page: "login",
         title: "Sign in",

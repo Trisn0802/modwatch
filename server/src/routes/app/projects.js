@@ -1,19 +1,19 @@
 import express from "express";
-import { query } from "../db.js";
-import { instanceById } from "../queries.js";
-import { searchProjects, resolveProjectUrl, listSourceVersions, projectMeta } from "../sources/index.js";
-import { checkOne } from "../checker.js";
-import { logActivity } from "../activity.js";
-import { flash } from "../middleware.js";
-import { createNotifications, telegramSend } from "../notify.js";
-import { insertMod, cacheInstalledVersion, markUpdated, VALID_SOURCES } from "../mod-service.js";
-import { ensureStoredJar, refreshStoredJar, setStoredDisabled } from "../export.js";
-import { updateModToLatest, setModVersion } from "../updater.js";
-import { CHANNEL, LOADER, SIDE, SOURCE, STATUS } from "../labels.js";
-import { KIND_ORDER, kindLabel, normalizeKind } from "../kinds.js";
-import { finishProgress, failProgress, isProgressOp, publishProgress } from "../progress.js";
+import { query } from "../../db.js";
+import { instanceById } from "../../queries.js";
+import { searchProjects, resolveProjectUrl, listSourceVersions, projectMeta } from "../../sources/index.js";
+import { checkOne } from "../../checker.js";
+import { logActivity } from "../../activity.js";
+import { flash } from "../../middleware.js";
+import { createNotifications, telegramSend } from "../../notify.js";
+import { insertMod, cacheInstalledVersion, markUpdated, VALID_SOURCES } from "../../project-service.js";
+import { ensureStoredJar, refreshStoredJar, setStoredDisabled } from "../../export.js";
+import { updateModToLatest, setModVersion } from "../../updater.js";
+import { CHANNEL, LOADER, SIDE, SOURCE, STATUS } from "../../labels.js";
+import { KIND_ORDER, kindLabel, normalizeKind } from "../../kinds.js";
+import { finishProgress, failProgress, isProgressOp, publishProgress } from "../../progress.js";
 
-export const modsRouter = express.Router();
+export const projectsRouter = express.Router();
 
 function intParam(value) {
   const n = Number.parseInt(value, 10);
@@ -28,7 +28,7 @@ async function trackedProject(instanceId, resolved) {
   return rows[0] || null;
 }
 
-modsRouter.get("/instances/:id/projects/new", async (req, res, next) => {
+projectsRouter.get("/instances/:id/projects/new", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -60,9 +60,9 @@ modsRouter.get("/instances/:id/projects/new", async (req, res, next) => {
       channelOptions: CHANNEL,
     };
     if (req.get("x-requested-with") === "fetch") {
-      return res.render("partials/mod-add-results.njk", payload);
+      return res.render("partials/project-add-results.njk", payload);
     }
-    res.render("pages/mod-add.njk", {
+    res.render("app/project-add.njk", {
       page: "instances",
       title: `Add a mod to ${instance.name}`,
       ...payload,
@@ -72,7 +72,7 @@ modsRouter.get("/instances/:id/projects/new", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/instances/:id/projects/resolve", async (req, res, next) => {
+projectsRouter.get("/instances/:id/projects/resolve", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -112,7 +112,7 @@ modsRouter.get("/instances/:id/projects/resolve", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/instances/:id/projects/choose", async (req, res, next) => {
+projectsRouter.get("/instances/:id/projects/choose", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -134,7 +134,7 @@ modsRouter.get("/instances/:id/projects/choose", async (req, res, next) => {
     }
     publishProgress(op, { stage: "versions", message: `${versions.length} version${versions.length === 1 ? "" : "s"} available`, percent: 95 });
     const manual = req.query.manual === "1" || source === "manual";
-    res.render("pages/mod-choose.njk", {
+    res.render("app/project-choose.njk", {
       page: "instances",
       title: `Add ${name || "a project"}`,
       instance,
@@ -159,7 +159,7 @@ modsRouter.get("/instances/:id/projects/choose", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/instances/:id/mods", async (req, res, next) => {
+projectsRouter.post("/instances/:id/projects", async (req, res, next) => {
   try {
     const instance = await instanceById(intParam(req.params.id));
     if (!instance) return next();
@@ -294,7 +294,7 @@ modsRouter.post("/instances/:id/mods", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/projects/:id", async (req, res, next) => {
+projectsRouter.get("/projects/:id", async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT m.*, i.name AS instance_name, i.mc_version, i.loader, i.loader_version, i.id AS instance_id,
@@ -319,7 +319,7 @@ modsRouter.get("/projects/:id", async (req, res, next) => {
         ORDER BY a.created_at DESC LIMIT 12`,
       [mod.id]
     );
-    res.render("pages/mod.njk", {
+    res.render("app/project.njk", {
       page: "instances",
       title: mod.name,
       mod,
@@ -336,7 +336,7 @@ modsRouter.get("/projects/:id", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/check", async (req, res, next) => {
+projectsRouter.post("/projects/:id/check", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -349,7 +349,7 @@ modsRouter.post("/projects/:id/check", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/updated", async (req, res, next) => {
+projectsRouter.post("/projects/:id/updated", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -392,7 +392,7 @@ modsRouter.post("/projects/:id/updated", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/update", async (req, res, next) => {
+projectsRouter.post("/projects/:id/update", async (req, res, next) => {
   try {
     if (req.session.user.role !== "admin") {
       flash(req, "error", "Only an admin can download and update a mod.");
@@ -413,7 +413,7 @@ modsRouter.post("/projects/:id/update", async (req, res, next) => {
   }
 });
 
-modsRouter.get("/projects/:id/versions", async (req, res, next) => {
+projectsRouter.get("/projects/:id/versions", async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT m.*, i.mc_version AS instance_mc_version, i.loader AS instance_loader, i.name AS instance_name
@@ -478,7 +478,7 @@ modsRouter.get("/projects/:id/versions", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/version", async (req, res, next) => {
+projectsRouter.post("/projects/:id/version", async (req, res, next) => {
   const id = intParam(req.params.id);
   const { rows } = await query("SELECT instance_id FROM mods WHERE id = $1", [id]);
   const fallback = rows[0] ? `/instances/${rows[0].instance_id}` : "/instances";
@@ -504,7 +504,7 @@ modsRouter.post("/projects/:id/version", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/snooze", async (req, res, next) => {
+projectsRouter.post("/projects/:id/snooze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -529,7 +529,7 @@ modsRouter.post("/projects/:id/snooze", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/unsnooze", async (req, res, next) => {
+projectsRouter.post("/projects/:id/unsnooze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -549,7 +549,7 @@ modsRouter.post("/projects/:id/unsnooze", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/freeze", async (req, res, next) => {
+projectsRouter.post("/projects/:id/freeze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -568,7 +568,7 @@ modsRouter.post("/projects/:id/freeze", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/unfreeze", async (req, res, next) => {
+projectsRouter.post("/projects/:id/unfreeze", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query(
@@ -588,7 +588,7 @@ modsRouter.post("/projects/:id/unfreeze", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/disable", async (req, res, next) => {
+projectsRouter.post("/projects/:id/disable", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("UPDATE mods SET disabled = true WHERE id = $1 RETURNING *", [id]);
@@ -613,7 +613,7 @@ modsRouter.post("/projects/:id/disable", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/enable", async (req, res, next) => {
+projectsRouter.post("/projects/:id/enable", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("UPDATE mods SET disabled = false WHERE id = $1 RETURNING *", [id]);
@@ -630,7 +630,7 @@ modsRouter.post("/projects/:id/enable", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/resolve", async (req, res, next) => {
+projectsRouter.post("/projects/:id/resolve", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);
@@ -672,7 +672,7 @@ modsRouter.post("/projects/:id/resolve", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/channel", async (req, res, next) => {
+projectsRouter.post("/projects/:id/channel", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const policy = ["release", "beta", "alpha"].includes(req.body.channel_policy)
@@ -692,7 +692,7 @@ modsRouter.post("/projects/:id/channel", async (req, res, next) => {
   }
 });
 
-modsRouter.post("/projects/:id/delete", async (req, res, next) => {
+projectsRouter.post("/projects/:id/delete", async (req, res, next) => {
   try {
     const id = intParam(req.params.id);
     const { rows } = await query("SELECT * FROM mods WHERE id = $1", [id]);

@@ -6,7 +6,7 @@ import { query } from "./db.js";
 import { isNewer } from "./helpers.js";
 import { kindExtension } from "./kinds.js";
 import { hashOverrideFiles, readZipEntries } from "./import.js";
-import { insertMod } from "./mod-service.js";
+import { insertMod } from "./project-service.js";
 import { fetchJar } from "./updater.js";
 import { jarAbsolute, saveInstanceFile, saveJar } from "./uploads.js";
 import { logActivity } from "./activity.js";
@@ -403,11 +403,11 @@ export async function applyPackUpdate(preview, instance, diff, selections, { use
 }
 
 export async function saveUpdateResult(summary) {
-  const token = crypto.randomUUID();
+  const key = crypto.randomUUID();
   const dir = path.join(process.cwd(), "uploads", "tmp");
   await fs.promises.mkdir(dir, { recursive: true });
-  await fs.promises.writeFile(path.join(dir, `update-${token}.json`), JSON.stringify({ ...summary, token, created_at: new Date().toISOString() }));
-  return token;
+  await fs.promises.writeFile(path.join(dir, `update-${key}.json`), JSON.stringify({ ...summary, token: key, created_at: new Date().toISOString() }));
+  return key;
 }
 
 export async function loadUpdateResult(token) {

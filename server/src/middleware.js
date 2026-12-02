@@ -4,7 +4,8 @@ import { query } from "./db.js";
 
 export function ensureCsrf(req, res, next) {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString("hex");
-  res.locals.csrfToken = req.session.csrf;
+  const csrf = req.session.csrf;
+  res.locals.csrfToken = csrf;
   next();
 }
 
@@ -52,7 +53,7 @@ export function csrfProtection(req, res, next) {
       hasBodyToken: Boolean(req.body?._csrf),
       hasHeaderToken: Boolean(req.get("x-csrf-token")),
     });
-    return res.status(403).render("pages/403.njk", {
+    return res.status(403).render("app/403.njk", {
       page: "", title: "Request expired",
       message: "Your form session expired. Reload the page and try again.",
     });
@@ -66,7 +67,7 @@ export function csrfProtection(req, res, next) {
       hasBodyToken: Boolean(req.body?._csrf),
       hasHeaderToken: Boolean(req.get("x-csrf-token")),
     });
-    return res.status(403).render("pages/403.njk", {
+    return res.status(403).render("app/403.njk", {
       page: "",
       title: "Request expired",
       message: "Your form session expired. Reload the page and try again.",
@@ -119,7 +120,7 @@ export function requireAuth(req, res, next) {
 
 export function requireAdmin(req, res, next) {
   if (req.session.user?.role === "admin") return next();
-  return res.status(403).render("pages/403.njk", {
+  return res.status(403).render("app/403.njk", {
     page: "",
     title: "Admins only",
     message: "This page is only available to the instance owner.",

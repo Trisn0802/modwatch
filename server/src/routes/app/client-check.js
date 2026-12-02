@@ -3,17 +3,17 @@ import fs from "node:fs";
 import path from "node:path";
 import multer from "multer";
 
-import { config } from "../config.js";
-import { flash, csrfValid } from "../middleware.js";
-import { instanceById } from "../queries.js";
-import { finishProgress, failProgress, isProgressOp, publishProgress } from "../progress.js";
+import { config } from "../../config.js";
+import { flash, csrfValid } from "../../middleware.js";
+import { instanceById } from "../../queries.js";
+import { finishProgress, failProgress, isProgressOp, publishProgress } from "../../progress.js";
 import {
   buildClientUpdateZip,
   compareClientPack,
   loadClientCheck,
   parseClientPack,
   saveClientCheck,
-} from "../client-check.js";
+} from "../../client-check.js";
 
 export const clientCheckRouter = express.Router();
 
@@ -44,7 +44,7 @@ function intParam(value, fallback = 0) {
 }
 
 function renderUpload(res, instance, { error = null, status = 200 } = {}) {
-  return res.status(status).render("pages/client-check-upload.njk", {
+  return res.status(status).render("app/client-check-upload.njk", {
     page: "instances",
     title: `Check client pack · ${instance.name}`,
     instance,
@@ -77,7 +77,7 @@ clientCheckRouter.post("/instances/:id/client-check", async (req, res, next) => 
     if (!csrfValid(req)) {
       if (received) await fs.promises.rm(received.path, { force: true });
       failProgress(op, "Your form session expired.");
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "",
         title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
@@ -138,7 +138,7 @@ clientCheckRouter.get("/instances/:id/client-check/:token", async (req, res, nex
     }
     const differences = report.rows.filter((row) => row.status !== "ok");
     const downloadCount = report.rows.filter((row) => ["missing", "version", "disabled"].includes(row.status)).length;
-    res.render("pages/client-check.njk", {
+    res.render("app/client-check.njk", {
       page: "instances",
       title: `Client check · ${instance.name}`,
       instance,

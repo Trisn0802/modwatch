@@ -1,12 +1,12 @@
 import express from "express";
 import path from "node:path";
 
-import { query } from "../db.js";
-import { shareOverview, writeShareImage, shareVersion } from "../share.js";
-import { getOrCreateExport } from "../export.js";
-import { listModsForZip, streamModZip } from "../mod-zip.js";
-import { KIND_ORDER, kindPlural } from "../kinds.js";
-import { SOURCE } from "../labels.js";
+import { query } from "../../db.js";
+import { shareOverview, writeShareImage, shareVersion } from "../../share.js";
+import { getOrCreateExport } from "../../export.js";
+import { listModsForZip, streamModZip } from "../../project-zip.js";
+import { KIND_ORDER, kindPlural } from "../../kinds.js";
+import { SOURCE } from "../../labels.js";
 
 export const publicRouter = express.Router();
 
@@ -21,7 +21,7 @@ publicRouter.get("/s/:token([a-f0-9]{16})", async (req, res, next) => {
     const modrinthRef = instance.modrinth_version_id
       ? (instance.modrinth_project_slug || instance.modrinth_project_id || "")
       : "";
-    res.render("pages/share.njk", {
+    res.render("app/share.njk", {
       page: "share",
       title: instance.pack_name || instance.name,
       instance,

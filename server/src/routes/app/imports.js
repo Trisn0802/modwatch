@@ -3,15 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import multer from "multer";
 
-import { config } from "../config.js";
-import { query } from "../db.js";
-import { flash, csrfValid } from "../middleware.js";
-import { parseMrpack, savePreview, loadPreview, discardPreview, createInstanceFromPreview } from "../import.js";
-import { checkInstance } from "../checker.js";
-import { logActivity } from "../activity.js";
-import { finishProgress, failProgress, isProgressOp, publishProgress } from "../progress.js";
-import { createImportRequest, importRequestByToken } from "../import-requests.js";
-import { createNotifications } from "../notify.js";
+import { config } from "../../config.js";
+import { query } from "../../db.js";
+import { flash, csrfValid } from "../../middleware.js";
+import { parseMrpack, savePreview, loadPreview, discardPreview, createInstanceFromPreview } from "../../import.js";
+import { checkInstance } from "../../checker.js";
+import { logActivity } from "../../activity.js";
+import { finishProgress, failProgress, isProgressOp, publishProgress } from "../../progress.js";
+import { createImportRequest, importRequestByToken } from "../../import-requests.js";
+import { createNotifications } from "../../notify.js";
 
 export const importsRouter = express.Router();
 
@@ -37,7 +37,7 @@ function receive(req, res) {
 }
 
 importsRouter.get("/imports/new", (req, res) => {
-  res.render("pages/import-upload.njk", {
+  res.render("app/import-upload.njk", {
     page: "instances",
     title: "Import a .mrpack",
     maxUploadMb: config.maxUploadMb,
@@ -53,15 +53,15 @@ importsRouter.post("/imports/upload", async (req, res, next) => {
       console.warn("[upload-csrf]", {
         sessionId: req.sessionID,
         user: req.session.user?.email || null,
-        sessionToken: req.session.csrf ? String(req.session.csrf).slice(0, 8) : null,
-        bodyToken: req.body?._csrf ? String(req.body._csrf).slice(0, 8) : null,
+        csrfSession: req.session.csrf ? String(req.session.csrf).slice(0, 8) : null,
+        csrfBody: req.body?._csrf ? String(req.body._csrf).slice(0, 8) : null,
         bodyKeys: Object.keys(req.body || {}),
         hasCookie: Boolean(req.headers.cookie),
         contentType: req.get("content-type") || "",
         ip: req.ip,
       });
       if (req.file) await fs.promises.rm(req.file.path, { force: true });
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "",
         title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
@@ -69,7 +69,7 @@ importsRouter.post("/imports/upload", async (req, res, next) => {
     }
     if (!req.file) {
       failProgress(isProgressOp(req.body.progress_op) ? req.body.progress_op : "", "Choose a .mrpack file to upload.");
-      return res.status(400).render("pages/import-upload.njk", {
+      return res.status(400).render("app/import-upload.njk", {
         page: "instances", title: "Import a .mrpack", maxUploadMb: config.maxUploadMb,
         error: "Choose a .mrpack file to upload.",
       });
@@ -83,7 +83,7 @@ importsRouter.post("/imports/upload", async (req, res, next) => {
     if (magic.toString("binary") !== "PK\u0003\u0004") {
       failProgress(op, "That file is not a zip archive.");
       await fs.promises.rm(req.file.path, { force: true });
-      return res.status(400).render("pages/import-upload.njk", {
+      return res.status(400).render("app/import-upload.njk", {
         page: "instances", title: "Import a .mrpack", maxUploadMb: config.maxUploadMb,
         error: "That file is not a zip archive. A .mrpack is a zip containing modrinth.index.json.",
       });
@@ -96,7 +96,7 @@ importsRouter.post("/imports/upload", async (req, res, next) => {
     } catch (err) {
       failProgress(op, err.message);
       await fs.promises.rm(req.file.path, { force: true });
-      return res.status(400).render("pages/import-upload.njk", {
+      return res.status(400).render("app/import-upload.njk", {
         page: "instances", title: "Import a .mrpack", maxUploadMb: config.maxUploadMb,
         error: err.message,
       });
@@ -110,12 +110,12 @@ importsRouter.post("/imports/upload", async (req, res, next) => {
         ? `The pack is larger than the ${config.maxUploadMb} MB limit.`
         : err.message;
       failProgress(isProgressOp(req.body?.progress_op) ? req.body.progress_op : "", message);
-      return res.status(400).render("pages/import-upload.njk", {
+      return res.status(400).render("app/import-upload.njk", {
         page: "instances", title: "Import a .mrpack", maxUploadMb: config.maxUploadMb, error: message,
       });
     }
     if (err.message === "Only a .mrpack file can be imported.") {
-      return res.status(400).render("pages/import-upload.njk", {
+      return res.status(400).render("app/import-upload.njk", {
         page: "instances", title: "Import a .mrpack", maxUploadMb: config.maxUploadMb, error: err.message,
       });
     }
@@ -139,6 +139,7 @@ importsRouter.get("/imports/:token", async (req, res, next) => {
     if (preview.uploaded_by && !isAdmin && preview.uploaded_by !== req.session.user.id) return next();
     if (!preview.uploaded_by && !isAdmin) return next();
     const request = await importRequestByToken(req.params.token);
+    const reviewKey = req.params.token;
     let existing = [];
     if (isAdmin) {
       ({ rows: existing } = await query(
@@ -146,11 +147,11 @@ importsRouter.get("/imports/:token", async (req, res, next) => {
         [preview.pack.name, preview.pack.loader]
       ));
     }
-    res.render("pages/import-preview.njk", {
+    res.render("app/import-preview.njk", {
       page: "instances",
       title: `Import ${preview.pack.name}`,
       preview,
-      token: req.params.token,
+      token: reviewKey,
       existing,
       reviewRequest: null,
       request,
@@ -166,7 +167,7 @@ importsRouter.get("/imports/:token", async (req, res, next) => {
 importsRouter.post("/imports/:token/confirm", async (req, res, next) => {
   try {
     if (!csrfValid(req)) {
-      return res.status(403).render("pages/403.njk", {
+      return res.status(403).render("app/403.njk", {
         page: "", title: "Request expired",
         message: "Your form session expired. Reload the page and try again.",
       });

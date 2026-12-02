@@ -52,7 +52,7 @@
       <span class="dot busy"></span><span data-search-live-text>Searching Modrinth and GitHub…</span>
     </div>
     <div id="mod-add-results" aria-live="polite">
-      {% include "partials/mod-add-results.njk" %}
+      {% include "partials/project-add-results.njk" %}
     </div>
   </section>
 
@@ -91,7 +91,7 @@
         <a class="link-btn" href="/instances/{{ instance.id }}/projects/new?kind={{ kind }}">Back to search</a>
       </div>
       <div class="panel-body">
-        <form class="form" method="post" action="/instances/{{ instance.id }}/mods">
+        <form class="form" method="post" action="/instances/{{ instance.id }}/projects">
           {% include "partials/csrf.njk" %}
           <input type="hidden" name="source" value="manual">
           <div class="field">

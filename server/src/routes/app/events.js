@@ -1,6 +1,6 @@
 import express from "express";
 
-import { subscribeLocal } from "../bus.js";
+import { subscribeLocal } from "../../bus.js";
 
 export const eventsRouter = express.Router();
 
