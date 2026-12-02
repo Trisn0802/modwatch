@@ -33,12 +33,13 @@ function formatBytes(bytes) {
   return `${(number / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-function connectionFields(body) {
+function connectionFields(body, driver) {
+  const pterodactyl = driver === "pterodactyl";
   return {
-    host: String(body.host || "").trim(),
-    port: Number.parseInt(body.port, 10) || 22,
-    username: String(body.username || "").trim(),
-    basePath: String(body.base_path || "").trim(),
+    host: pterodactyl ? "" : String(body.host || "").trim(),
+    port: pterodactyl ? 22 : Number.parseInt(body.port, 10) || 22,
+    username: pterodactyl ? "" : String(body.username || "").trim(),
+    basePath: pterodactyl ? "" : String(body.base_path || "").trim(),
     hostFingerprint: normalizeFingerprint(body.host_fingerprint),
     ampUrl: String(body.amp_url || "").trim(),
     ampUsername: String(body.amp_username || "").trim(),
@@ -80,8 +81,10 @@ syncRouter.post("/settings/sync", requireAdmin, async (req, res, next) => {
     }
     const name = String(req.body.name || "").trim();
     const driver = req.body.driver === "pterodactyl" ? "pterodactyl" : "sftp";
-    const config = connectionFields(req.body);
-    const password = String(req.body.password || "");
+    const config = connectionFields(req.body, driver);
+    const password = driver === "pterodactyl"
+      ? String(req.body.sftp_password || "")
+      : String(req.body.password || "");
     const privateKey = String(req.body.private_key || "");
     const passphrase = String(req.body.passphrase || "");
     const ampPassword = String(req.body.amp_password || "");
@@ -122,10 +125,12 @@ syncRouter.post("/settings/sync/:id", requireAdmin, async (req, res, next) => {
     const { rows } = await query("SELECT * FROM sync_connections WHERE id = $1", [id]);
     const existing = rows[0];
     if (!existing) return next();
-    const config = connectionFields(req.body);
-    if (existing.config?.host !== config.host && !config.hostFingerprint) config.hostFingerprint = "";
     const driver = req.body.driver === "pterodactyl" ? "pterodactyl" : "sftp";
-    const password = String(req.body.password || "");
+    const config = connectionFields(req.body, driver);
+    if (existing.config?.host !== config.host && !config.hostFingerprint) config.hostFingerprint = "";
+    const password = driver === "pterodactyl"
+      ? String(req.body.sftp_password || "")
+      : String(req.body.password || "");
     const privateKey = String(req.body.private_key || "");
     const passphrase = String(req.body.passphrase || "");
     const ampPassword = String(req.body.amp_password || "");
@@ -162,7 +167,10 @@ syncRouter.post("/settings/sync/:id/test", requireAdmin, async (req, res, next) 
       String(req.body.server_uuid || "").trim()
     );
     if (result.kind === "pterodactyl") {
-      flash(req, "ok", `Panel works; ${result.files} server${result.files === 1 ? "" : "s"} visible for this API key.`);
+      const sftp = result.sftp
+        ? ` SFTP works; ${result.sftp.files} jar${result.sftp.files === 1 ? "" : "s"} visible.`
+        : " SFTP is not configured; large jars may time out through the panel API.";
+      flash(req, "ok", `Panel works; ${result.files} server${result.files === 1 ? "" : "s"} visible for this API key.${sftp}`);
     } else {
       const suffix = result.fingerprint ? ` Host key SHA256 ${result.fingerprint} pinned.` : "";
       flash(req, "ok", `Connection works; ${result.files} jar${result.files === 1 ? "" : "s"} visible.${suffix}`);
@@ -430,9 +438,12 @@ syncRouter.post("/instances/:id/servers/:targetId/backups/delete", requireAdmin,
     const target = await syncTargetById(intParam(req.params.targetId));
     if (!target || target.instance_id !== instance.id) return next();
     const result = await deleteBackupFolders(target.id);
-    flash(req, "ok", result.folders
-      ? `Deleted ${result.folders} backup folder${result.folders === 1 ? "" : "s"} (${formatBytes(result.bytes)}) from ${result.dir}.`
-      : `No backup folders were found in ${result.dir}.`);
+    const parts = [];
+    if (result.folders) parts.push(`${result.folders} backup folder${result.folders === 1 ? "" : "s"}`);
+    if (result.inPlace) parts.push(`${result.inPlace} in-place backup${result.inPlace === 1 ? "" : "s"}`);
+    flash(req, "ok", parts.length
+      ? `Deleted ${parts.join(" and ")} (${formatBytes(result.bytes)}).`
+      : "No server-side backups were found.");
   } catch (err) {
     flash(req, "error", err.message || "The backup folders could not be deleted.");
   }

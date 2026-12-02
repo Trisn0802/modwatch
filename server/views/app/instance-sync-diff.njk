@@ -54,7 +54,7 @@
   <div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
     <div>
       <p class="cell-main">{{ changes }} change{% if changes != 1 %}s{% endif %} can be applied{% if removeCount %} · {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %} deleted{% endif %}</p>
-      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, moves the old jars into mods_backup on the server, writes the selected files, starts the server and waits for ready. A failure restores the jars from that folder.</p>
+      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, backs up the old jars on the server, writes the selected files, starts the server and waits for ready. A failure restores the jars from that backup.</p>
     </div>
     {% if isAdmin and powerReady %}
     <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/apply"

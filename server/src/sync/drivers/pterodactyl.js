@@ -95,6 +95,16 @@ export async function listServers(connection) {
   }));
 }
 
+export async function serverInfo(connection, serverId) {
+  const data = await request(connection, "GET", serverBase(connection, serverId));
+  return data?.attributes || {};
+}
+
+export async function accountInfo(connection) {
+  const data = await request(connection, "GET", "/api/client/account");
+  return data?.attributes || {};
+}
+
 export async function test(connection, serverId = "") {
   if (!pterodactylConfigured(connection)) {
     throw new Error("Panel URL and client API key are required for a Pterodactyl connection.");

@@ -6,18 +6,18 @@ import { jarAbsolute } from "../uploads.js";
 import { decryptSecret } from "./crypto.js";
 import { lookupByHash } from "../sources/modrinth.js";
 import { buildPlan, removesOldVersions } from "./plan.js";
-import { createRemote } from "./remote.js";
+import { createRemote, pterodactylSftpConnection } from "./remote.js";
 import * as pterodactyl from "./drivers/pterodactyl.js";
 import * as sftp from "./drivers/sftp.js";
 
 function connectionWithSecret(row) {
   if (!row) return null;
-  let secret = {};
-  if (row.secret_enc) secret = decryptSecret(row.secret_enc);
+  let creds = {};
+  if (row.secret_enc) creds = decryptSecret(row.secret_enc);
   return {
     ...row,
     config: row.config || {},
-    secret,
+    secret: creds,
   };
 }
 
@@ -189,11 +189,19 @@ export async function testSyncConnection(id, dir = "mods", serverId = "") {
   if (!connection) throw new Error("Connection not found.");
   if (connection.driver === "pterodactyl") {
     const result = await pterodactyl.test(connection, serverId);
+    let sftpResult = null;
+    if (connection.secret?.password) {
+      const id = serverId || result.servers?.[0]?.id || "";
+      if (id) {
+        const sftpConnection = await pterodactylSftpConnection(connection, id);
+        sftpResult = await sftp.testConnection(sftpConnection, dir);
+      }
+    }
     await query(
       "UPDATE sync_connections SET last_test_at = now(), last_test_ok = true, last_test_error = NULL WHERE id = $1",
       [id]
     );
-    return result;
+    return { ...result, sftp: sftpResult };
   }
   if (connection.driver !== "sftp") throw new Error(`The ${connection.driver} driver is not available in this build.`);
   const result = await sftp.testConnection(connection, dir);

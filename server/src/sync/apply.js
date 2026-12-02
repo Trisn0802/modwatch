@@ -9,10 +9,11 @@ import { logActivity } from "../activity.js";
 import { createNotifications, telegramSend } from "../notify.js";
 import { scanTarget, syncConnectionById, syncTargetById } from "./index.js";
 import { createRemote } from "./remote.js";
-import { backupDirFor, pruneBackupFoldersOn } from "./backups.js";
+import { backupDirFor, pruneBackupsOn } from "./backups.js";
 
 const APPLY_ACTIONS = new Set(["add", "replace", "remove", "disable", "enable"]);
 const MAX_CHANGES = 50;
+const MAX_PANEL_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -258,12 +259,23 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
     // The backup is written after the server stops, so a live server never
     // loses a jar that it might read before the new file is in place.
     const backupDir = backupDirFor(target, job.id);
+    const panelOnly = remote.kind === "pterodactyl" && !remote.sftp;
+    const backupPathFor = (fileName) => panelOnly
+      ? path.posix.join(modsPath, `${fileName}.modwatch-bak-${job.id}`)
+      : path.posix.join(backupDir, fileName);
     const startTimeoutMs = Math.max(60, Number(target.start_timeout_seconds) || 300) * 1000;
     const stopTimeoutMs = remote.stopTimeoutMs || 180_000;
     let stopped = false;
     const applied = [];
     const backedUp = [];
     try {
+      if (panelOnly) {
+        const large = [...prepared.entries()].find(([, file]) => file.size > MAX_PANEL_UPLOAD_BYTES);
+        if (large) {
+          const [name, file] = large;
+          throw new Error(`${name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB. The Pterodactyl panel API times out on large uploads behind Cloudflare. Add the panel account password under Settings → Sync so ModWatch can transfer files over SFTP.`);
+        }
+      }
       await remote.files.mkdir(modsPath);
 
       report({ stage: "stop", message: `Stopping ${serverName}`, percent: 45 });
@@ -280,16 +292,16 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       const backupItems = items.filter((item) => ["replace", "remove"].includes(item.action) && item.oldFile);
       if (backupItems.length) {
         report({ stage: "backup", message: "Backing up the old jars on the server", percent: 49 });
-        await remote.files.mkdir(backupDir);
+        if (!panelOnly) await remote.files.mkdir(backupDir);
         for (const item of backupItems) {
           const oldPath = path.posix.join(modsPath, item.oldFile);
           if (!(await remote.files.exists(oldPath))) {
             if (item.action === "remove") continue;
             throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
           }
-          await remote.files.move(oldPath, path.posix.join(backupDir, item.oldFile));
+          await remote.files.move(oldPath, backupPathFor(item.oldFile));
           backedUp.push(item);
-          await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupDir}`);
+          await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupPathFor(item.oldFile)}`);
         }
       }
 
@@ -346,7 +358,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
         "UPDATE sync_jobs SET status = 'succeeded', result = $2::jsonb, finished_at = now() WHERE id = $1",
         [job.id, JSON.stringify(result)]
       );
-      await pruneBackupFoldersOn(remote, target, target.keep_backups).catch(() => {});
+      await pruneBackupsOn(remote, target, target.keep_backups).catch(() => {});
       await markSummaryApplied(target.id, items, prepared).catch(() => {});
       report({
         stage: "done",
@@ -388,7 +400,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           for (const item of [...items].reverse()) {
             const filePath = path.posix.join(modsPath, item.file);
             const oldPath = item.oldFile ? path.posix.join(modsPath, item.oldFile) : "";
-            const backupPath = item.oldFile ? path.posix.join(backupDir, item.oldFile) : "";
+            const backupPath = item.oldFile ? backupPathFor(item.oldFile) : "";
             const wasApplied = applied.includes(item);
             const wasBackedUp = backedUp.includes(item);
             if (item.action === "add") {
@@ -414,7 +426,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
               if (wasApplied) await remote.files.rename(filePath, oldPath);
             }
           }
-          await remote.files.removeTree(backupDir).catch(() => {});
+          if (!panelOnly) await remote.files.removeTree(backupDir).catch(() => {});
           await query(
             "UPDATE sync_job_items SET status = 'rolled_back' WHERE job_id = $1 AND status <> 'rolled_back'",
             [job.id]

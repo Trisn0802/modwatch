@@ -28,7 +28,7 @@
       <div class="panel-head">
         <div>
           <h2 class="panel-title">{% if editConnection %}Edit connection{% else %}New connection{% endif %}</h2>
-          <p class="panel-sub" id="sync-form-sub">{% if editConnection and editConnection.driver == 'pterodactyl' %}Panel URL and client API key{% else %}SFTP host and credentials{% endif %}</p>
+          <p class="panel-sub" id="sync-form-sub">{% if editConnection and editConnection.driver == 'pterodactyl' %}Panel URL, client API key and optional SFTP password{% else %}SFTP host and credentials{% endif %}</p>
         </div>
         {% if editConnection %}<a class="card-link" href="/settings/sync">New connection</a>{% endif %}
       </div>
@@ -48,7 +48,7 @@
               </select>
             </div>
             <div class="field full">
-              <p class="hint" style="margin-top:0">Pterodactyl uses the panel API for power, files and logs, so no SFTP port is needed. SFTP / AMP keeps the host key pin and the AMP power options.</p>
+              <p class="hint" style="margin-top:0">Pterodactyl uses the panel API for power and logs. Add the panel account password below to transfer files over SFTP; large jars time out through the panel API behind Cloudflare. SFTP / AMP keeps the host key pin and the AMP power options.</p>
             </div>
           </div>
           <div class="form-grid" data-driver-panel="sftp" {% if editConnection and editConnection.driver == 'pterodactyl' %}hidden{% endif %}>
@@ -116,6 +116,11 @@
               <label for="sync-api-key">Client API key {% if editConnection %}<span class="faint">leave blank to keep</span>{% endif %}</label>
               <input class="input" id="sync-api-key" name="api_key" type="password" autocomplete="new-password" placeholder="ptlc_…">
               <p class="hint" style="margin-top:6px">Create it in the panel under Account → API Credentials. Use an account that can access the server with control and file permissions.</p>
+            </div>
+            <div class="field full">
+              <label for="sync-sftp-password">SFTP password {% if editConnection %}<span class="faint">leave blank to keep</span>{% endif %}</label>
+              <input class="input" id="sync-sftp-password" name="sftp_password" type="password" autocomplete="new-password" placeholder="Panel account password">
+              <p class="hint" style="margin-top:6px">Optional. ModWatch derives the SFTP host, port and username from the panel and uses SFTP for file transfers. Required for large jars.</p>
             </div>
             <div class="field full">
               <p class="hint">The server UUID is set per target on the instance’s Servers page, not here. One connection can serve several Pterodactyl servers.</p>

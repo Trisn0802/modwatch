@@ -20,6 +20,20 @@ export function backupsToPrune(names, keep) {
   return folders.slice(limit).map(String);
 }
 
+export function inPlaceBackupsToPrune(names, keep) {
+  const groups = new Map();
+  for (const name of names) {
+    const match = String(name).match(/\.modwatch-bak-(\d+)$/);
+    if (!match) continue;
+    const id = Number(match[1]);
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(String(name));
+  }
+  const ids = [...groups.keys()].sort((a, b) => b - a);
+  const limit = Math.max(1, Number(keep) || 1);
+  return ids.slice(limit).flatMap((id) => groups.get(id));
+}
+
 async function treeStats(remote, dir) {
   const entries = await remote.files.listDir(dir).catch(() => []);
   let files = 0;
@@ -63,7 +77,15 @@ export async function deleteBackupFolders(targetId) {
       bytes += stats.bytes;
       await remote.files.removeTree(folder.path || path.posix.join(dir, folder.name));
     }
-    return { dir, folders: folders.length, files, bytes };
+    const modsDir = target.mods_path || "mods";
+    const modsEntries = await remote.files.listDir(modsDir).catch(() => []);
+    const inPlace = modsEntries.filter((entry) => entry.type !== "d" && /\.modwatch-bak-\d+$/.test(entry.name));
+    for (const file of inPlace) {
+      files += 1;
+      bytes += Number(file.size) || 0;
+      await remote.files.remove(file.path || path.posix.join(modsDir, file.name)).catch(() => {});
+    }
+    return { dir, folders: folders.length, files, bytes, inPlace: inPlace.length };
   });
 }
 
@@ -83,4 +105,24 @@ export async function pruneBackupFoldersOn(remote, target, keep) {
 
 export async function pruneBackupFolders(targetId, keep) {
   return withRemote(targetId, (target, remote) => pruneBackupFoldersOn(remote, target, keep));
+}
+
+export async function pruneInPlaceBackupsOn(remote, target, keep) {
+  const dir = target.mods_path || "mods";
+  const entries = await remote.files.listDir(dir).catch(() => []);
+  const backups = entries.filter((entry) => entry.type !== "d" && /\.modwatch-bak-\d+$/.test(entry.name));
+  const stale = new Set(inPlaceBackupsToPrune(backups.map((entry) => entry.name), keep));
+  let removed = 0;
+  for (const file of backups) {
+    if (!stale.has(file.name)) continue;
+    await remote.files.remove(file.path || path.posix.join(dir, file.name)).catch(() => {});
+    removed += 1;
+  }
+  return { dir, removed, kept: backups.length - removed };
+}
+
+export async function pruneBackupsOn(remote, target, keep) {
+  const folders = await pruneBackupFoldersOn(remote, target, keep).catch(() => null);
+  const inPlace = await pruneInPlaceBackupsOn(remote, target, keep).catch(() => null);
+  return { folders, inPlace };
 }
