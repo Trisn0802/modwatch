@@ -19,6 +19,7 @@
     <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/scan"
       data-progress-title="Scanning {{ target.name }}"
       data-progress-message="Connecting over SFTP, listing the mods folder and hashing the jars."
+      data-progress-background
       data-progress-steps="Connect over SFTP|List the mods folder|Hash the jars|Build the diff|Save the scan"
       data-progress-done-title="Scan complete"
       data-progress-done-label="Open the diff">

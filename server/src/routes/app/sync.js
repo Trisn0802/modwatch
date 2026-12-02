@@ -5,13 +5,14 @@ import { flash, requireAdmin } from "../../middleware.js";
 import { instanceById } from "../../queries.js";
 import { decryptSecret, encryptSecret, syncKeyReady } from "../../sync/crypto.js";
 import { createNotifications } from "../../notify.js";
-import { scanTarget, syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForInstance, testSyncConnection } from "../../sync/index.js";
+import { syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForInstance, testSyncConnection } from "../../sync/index.js";
 import { applyTarget, restartTarget } from "../../sync/apply.js";
 import { deleteBackupFolders } from "../../sync/backups.js";
+import { runScanJob } from "../../sync/scan-job.js";
 import { ampConfigured } from "../../sync/drivers/amp.js";
 import { pterodactylConfigured } from "../../sync/drivers/pterodactyl.js";
 import { normalizeFingerprint } from "../../sync/drivers/sftp.js";
-import { finishProgress, failProgress, isProgressOp, publishProgress } from "../../progress.js";
+import { failProgress, isProgressOp, publishProgress } from "../../progress.js";
 
 export const syncRouter = express.Router();
 
@@ -297,19 +298,66 @@ syncRouter.post("/instances/:id/servers/:targetId/scan", requireAdmin, async (re
   if (!instance) return next();
   const target = await syncTargetById(intParam(req.params.targetId)).catch(() => null);
   if (!target || target.instance_id !== instance.id) return next();
+  const userId = req.session.user.id;
   const op = isProgressOp(req.body.progress_op) ? req.body.progress_op : "";
+  const json = req.get("X-Requested-With") === "fetch";
   try {
-    publishProgress(op, { stage: "start", message: "Starting the server scan", percent: 5 });
-    const result = await scanTarget(target.id, {
-      onProgress: (event) => publishProgress(op, event),
+    const { rows: active } = await query(
+      `SELECT id FROM sync_jobs
+        WHERE target_id = $1 AND status IN ('queued', 'running')
+        ORDER BY id DESC LIMIT 1`,
+      [target.id]
+    );
+    if (active[0]) {
+      const message = "A sync job is already running for this target.";
+      if (json) return res.status(409).json({ ok: false, error: message });
+      flash(req, "error", message);
+      return res.redirect(`/instances/${instance.id}/servers/${target.id}`);
+    }
+
+    const { rows } = await query(
+      `INSERT INTO sync_jobs (target_id, user_id, mode, status, plan, started_at)
+       VALUES ($1,$2,'scan','queued','{}'::jsonb,now()) RETURNING *`,
+      [target.id, userId]
+    );
+    const job = rows[0];
+    const jobUrl = `/sync-jobs/${job.id}`;
+    publishProgress(op, { stage: "start", message: "Starting the server scan", percent: 5, jobId: job.id, jobUrl });
+    if (json) res.status(202).json({ ok: true, jobId: job.id, op, jobUrl });
+    else res.redirect(303, jobUrl);
+
+    setImmediate(() => {
+      runScanJob(target.id, {
+        jobId: job.id,
+        onProgress: (event) => publishProgress(op, {
+          ...event,
+          stage: event.stage === "done" ? "scan-done" : event.stage,
+          jobId: job.id,
+          jobUrl,
+        }),
+      })
+        .then((result) => {
+          if (result.ok) {
+            publishProgress(op, {
+              stage: "done",
+              message: `Scan complete: ${result.summary.changes} change(s)`,
+              percent: 100,
+              jobId: job.id,
+              jobUrl,
+            });
+          } else {
+            failProgress(op, result.error || "The scan failed.", { jobId: job.id, jobUrl });
+          }
+        })
+        .catch((err) => {
+          failProgress(op, err.message || "The scan could not start.", { jobId: job.id, jobUrl });
+        });
     });
-    finishProgress(op, `Scan complete: ${result.plan.counts.add + result.plan.counts.replace} changes`);
-    flash(req, "ok", `Scanned ${result.observed.length} jars on ${target.name}.`);
-    res.redirect(`/instances/${instance.id}/servers/${target.id}`);
   } catch (err) {
     failProgress(op, err.message);
-    flash(req, "error", err.message || "The scan failed.");
-    res.redirect(`/instances/${instance.id}/servers`);
+    if (json) return res.status(500).json({ ok: false, error: err.message });
+    flash(req, "error", err.message || "The scan could not start.");
+    res.redirect(`/instances/${instance.id}/servers/${target.id}`);
   }
 });
 
