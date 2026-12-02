@@ -39,17 +39,18 @@ export async function pterodactylSftpConnection(connection, serverId) {
     pterodactyl.serverInfo(connection, serverId),
     pterodactyl.accountInfo(connection),
   ]);
-  const host = info.sftp_details?.ip;
-  const port = Number(info.sftp_details?.port) || 2022;
-  const username = String(account.username || "").trim();
+  const host = String(connection.config?.sftpHost || info.sftp_details?.ip || "").trim();
+  const port = Number(connection.config?.sftpPort) || Number(info.sftp_details?.port) || 2022;
   const identifier = String(info.identifier || info.server_identifier || "").trim();
-  if (!host || !username || !identifier) {
-    throw new Error("The panel did not return SFTP details for this server.");
+  const username = String(connection.config?.sftpUsername || "").trim()
+    || (account.username && identifier ? `${account.username}.${identifier}` : "");
+  if (!host || !username) {
+    throw new Error("The panel did not return SFTP details for this server. Fill the SFTP host and username override.");
   }
   const pass = connection.secret?.password || "";
   return {
     ...connection,
-    config: { ...connection.config, host, port, username: `${username}.${identifier}`, basePath: "" },
+    config: { ...connection.config, host, port, username, basePath: "" },
     secret: { password: pass },
   };
 }

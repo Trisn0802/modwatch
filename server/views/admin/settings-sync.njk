@@ -122,6 +122,19 @@
               <input class="input" id="sync-sftp-password" name="sftp_password" type="password" autocomplete="new-password" placeholder="Panel account password">
               <p class="hint" style="margin-top:6px">Optional. ModWatch derives the SFTP host, port and username from the panel and uses SFTP for file transfers. Required for large jars.</p>
             </div>
+            <div class="field">
+              <label for="sync-sftp-host">SFTP host override</label>
+              <input class="input" id="sync-sftp-host" name="sftp_host" value="{{ editConnection.config.sftpHost if editConnection else '' }}" placeholder="Node IP or DNS-only host">
+            </div>
+            <div class="field">
+              <label for="sync-sftp-port">SFTP port</label>
+              <input class="input" id="sync-sftp-port" name="sftp_port" type="number" min="1" max="65535" value="{{ editConnection.config.sftpPort if editConnection and editConnection.config.sftpPort else '' }}" placeholder="2022">
+            </div>
+            <div class="field full">
+              <label for="sync-sftp-username">SFTP username override</label>
+              <input class="input" id="sync-sftp-username" name="sftp_username" value="{{ editConnection.config.sftpUsername if editConnection else '' }}" placeholder="trisna.0cdf1562">
+              <p class="hint" style="margin-top:6px">Fill only if the panel's SFTP host is behind Cloudflare or unreachable. Leave the username blank to use the panel value.</p>
+            </div>
             <div class="field full">
               <p class="hint">The server UUID is set per target on the instance’s Servers page, not here. One connection can serve several Pterodactyl servers.</p>
             </div>
