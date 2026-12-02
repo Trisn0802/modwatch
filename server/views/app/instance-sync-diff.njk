@@ -179,7 +179,7 @@
           </td>
           <td>
             <span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% elif item.action == 'remove' or item.action == 'blocked' %}neg{% else %}muted{% endif %}">{{ item.action }}</span>
-            {% if item.modId and (item.action == 'add' or item.action == 'replace') %}
+            {% if isAdmin and item.modId and (item.action == 'add' or item.action == 'replace') %}
             <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/apply-file"
               style="margin-top:6px"
               data-progress-background
@@ -192,6 +192,8 @@
               <input type="hidden" name="action" value="{{ item.action }}">
               <button class="btn sm" type="submit">{{ icon('refresh') }} Sync file</button>
             </form>
+            {% endif %}
+            {% if item.modId and (item.action == 'add' or item.action == 'replace') %}
             <a class="link-btn" style="display:inline-block;margin-top:4px" href="/projects/{{ item.modId }}/file" title="Download this jar for manual upload">{{ icon('download') }} Download</a>
             {% endif %}
           </td>

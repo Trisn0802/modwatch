@@ -1377,6 +1377,9 @@
           });
           let data = null;
           try { data = await response.json(); } catch { data = null; }
+          if (response.status === 404) {
+            return finish("error", "This page is out of date. Reload it and try again.", location.href, "Reload the page");
+          }
           if (!response.ok || !data?.ok) {
             return finish("error", data?.error || `The server returned ${response.status}.`, location.href, "Reload the page");
           }
