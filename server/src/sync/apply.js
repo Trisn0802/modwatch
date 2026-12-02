@@ -9,7 +9,7 @@ import { logActivity } from "../activity.js";
 import { createNotifications, telegramSend } from "../notify.js";
 import { scanTarget, syncConnectionById, syncTargetById } from "./index.js";
 import { createRemote } from "./remote.js";
-import { archivePath, discardArchive, hasArchiveFile, storeArchiveFile } from "./archive.js";
+import { backupDirFor, pruneBackupFoldersOn } from "./backups.js";
 
 const APPLY_ACTIONS = new Set(["add", "replace", "remove", "disable", "enable"]);
 const MAX_CHANGES = 50;
@@ -18,6 +18,56 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function localSha1(file) {
   return crypto.createHash("sha1").update(fs.readFileSync(file)).digest("hex");
+}
+
+async function markSummaryApplied(targetId, appliedItems, prepared) {
+  const { rows } = await query("SELECT last_scan_summary FROM sync_targets WHERE id = $1", [targetId]);
+  const summary = rows[0]?.last_scan_summary;
+  if (!summary?.items?.length) return;
+  const applied = new Map();
+  for (const item of appliedItems) {
+    applied.set(item.file, item);
+    if (item.oldFile) applied.set(item.oldFile, item);
+  }
+  let added = 0;
+  let removed = 0;
+  const items = [];
+  for (const item of summary.items) {
+    const done = applied.get(item.file) || (item.oldFile ? applied.get(item.oldFile) : null);
+    if (!done) {
+      items.push(item);
+      continue;
+    }
+    if (done.action === "remove") {
+      removed += 1;
+      continue;
+    }
+    if (done.action === "add") added += 1;
+    const file = prepared.get(done.file || done.oldFile);
+    items.push({
+      ...item,
+      action: "keep",
+      reason: "Same file",
+      oldFile: done.file || item.oldFile,
+      remoteSha1: file?.sha1 || item.remoteSha1,
+      remoteSize: file?.size || item.remoteSize,
+    });
+  }
+  const counts = { add: 0, replace: 0, remove: 0, enable: 0, disable: 0, keep: 0, extra: 0, blocked: 0 };
+  for (const item of items) if (Object.hasOwn(counts, item.action)) counts[item.action] += 1;
+  await query(
+    "UPDATE sync_targets SET last_scan_at = now(), last_scan_summary = $2::jsonb WHERE id = $1",
+    [
+      targetId,
+      JSON.stringify({
+        ...summary,
+        counts,
+        items,
+        observed: Math.max(0, Number(summary.observed || 0) + added - removed),
+        scanned_at: new Date().toISOString(),
+      }),
+    ]
+  );
 }
 
 async function waitForStatus(remote, predicate, timeoutMs, { onProgress, message, key = "wait" } = {}) {
@@ -126,7 +176,6 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
   let job = null;
   let remote = null;
   let serverName = "The server";
-  let keepArchive = false;
   const logLines = [];
   try {
     const target = await syncTargetById(targetId);
@@ -201,37 +250,19 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       prepared.set(item.file || item.oldFile, {
         local: absolute,
         sha1: localSha1(absolute),
+        size: fs.statSync(absolute).size,
       });
     }
 
-    // Keep the jars this job replaces or removes on ModWatch for the length of
-    // the job. They are the rollback source now that the server keeps no
-    // mods_backup copy.
-    const archiveItems = items.filter((item) => ["replace", "remove"].includes(item.action) && item.oldFile);
-    if (archiveItems.length) {
-      report({ stage: "archive", message: "Saving the old jars on ModWatch", percent: 32 });
-      for (const item of archiveItems) {
-        const oldPath = path.posix.join(modsPath, item.oldFile);
-        if (!(await remote.files.exists(oldPath))) {
-          if (item.action === "remove") continue;
-          throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
-        }
-        const buffer = await remote.files.read(oldPath);
-        if (item.remoteSha1) {
-          const actual = crypto.createHash("sha1").update(buffer).digest("hex");
-          if (actual !== item.remoteSha1) {
-            throw new Error(`${item.name}: the old file changed while preparing the rollback copy.`);
-          }
-        }
-        await storeArchiveFile({ targetId: target.id, jobId: job.id, fileName: item.oldFile, buffer });
-        await appendJobLog(job.id, logLines, `Archived ${item.oldFile}`);
-      }
-    }
-
+    // Keep the jars this job replaces or removes in mods_backup on the server.
+    // The backup is written after the server stops, so a live server never
+    // loses a jar that it might read before the new file is in place.
+    const backupDir = backupDirFor(target, job.id);
     const startTimeoutMs = Math.max(60, Number(target.start_timeout_seconds) || 300) * 1000;
     const stopTimeoutMs = remote.stopTimeoutMs || 180_000;
     let stopped = false;
     const applied = [];
+    const backedUp = [];
     try {
       await remote.files.mkdir(modsPath);
 
@@ -246,6 +277,22 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       stopped = true;
       await appendJobLog(job.id, logLines, "Server stopped.");
 
+      const backupItems = items.filter((item) => ["replace", "remove"].includes(item.action) && item.oldFile);
+      if (backupItems.length) {
+        report({ stage: "backup", message: "Backing up the old jars on the server", percent: 49 });
+        await remote.files.mkdir(backupDir);
+        for (const item of backupItems) {
+          const oldPath = path.posix.join(modsPath, item.oldFile);
+          if (!(await remote.files.exists(oldPath))) {
+            if (item.action === "remove") continue;
+            throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
+          }
+          await remote.files.move(oldPath, path.posix.join(backupDir, item.oldFile));
+          backedUp.push(item);
+          await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupDir}`);
+        }
+      }
+
       for (const item of items) {
         const filePath = path.posix.join(modsPath, item.file);
         const oldPath = item.oldFile ? path.posix.join(modsPath, item.oldFile) : "";
@@ -256,21 +303,12 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           await remote.files.write(tmpPath, file.local);
           const uploaded = await remote.files.hash(tmpPath);
           if (uploaded.sha1 !== file.sha1) throw new Error(`${item.name}: uploaded file hash did not match.`);
-          // From this point the old file can be gone even if the rename below
-          // fails, so rollback must know that this item needs restoring.
-          applied.push(item);
-          if (oldPath && await remote.files.exists(oldPath)) {
-            await remote.files.remove(oldPath);
-          }
           await remote.files.rename(tmpPath, filePath);
+          applied.push(item);
           await query("UPDATE sync_job_items SET status = 'done', sha1 = $2 WHERE job_id = $1 AND file_name = $3", [job.id, file.sha1, item.file]);
           await appendJobLog(job.id, logLines, `${item.action} ${item.file}`);
         } else if (item.action === "remove") {
-          if (oldPath && await remote.files.exists(oldPath)) {
-            await remote.files.remove(oldPath);
-          }
           await query("UPDATE sync_job_items SET status = 'done' WHERE job_id = $1 AND file_name = $2", [job.id, item.oldFile]);
-          applied.push(item);
           await appendJobLog(job.id, logLines, `remove ${item.oldFile}`);
         } else if (item.action === "disable" || item.action === "enable") {
           if (!oldPath || !(await remote.files.exists(oldPath))) {
@@ -308,6 +346,8 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
         "UPDATE sync_jobs SET status = 'succeeded', result = $2::jsonb, finished_at = now() WHERE id = $1",
         [job.id, JSON.stringify(result)]
       );
+      await pruneBackupFoldersOn(remote, target, target.keep_backups).catch(() => {});
+      await markSummaryApplied(target.id, items, prepared).catch(() => {});
       report({
         stage: "done",
         message: restart
@@ -345,23 +385,36 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
             await waitForStatus(remote, (next) => remote.power.isStopped(next), stopTimeoutMs, { message: "Waiting to roll back", key: "rollback-wait", onProgress: report });
             await sleep(2500);
           }
-          for (const item of [...applied].reverse()) {
+          for (const item of [...items].reverse()) {
             const filePath = path.posix.join(modsPath, item.file);
             const oldPath = item.oldFile ? path.posix.join(modsPath, item.oldFile) : "";
+            const backupPath = item.oldFile ? path.posix.join(backupDir, item.oldFile) : "";
+            const wasApplied = applied.includes(item);
+            const wasBackedUp = backedUp.includes(item);
             if (item.action === "add") {
-              await remote.files.remove(filePath);
-            } else if (item.action === "replace" || item.action === "remove") {
-              if (item.action === "replace") await remote.files.remove(filePath);
-              if (!item.oldFile) continue;
-              if (!(await hasArchiveFile(target.id, job.id, item.oldFile))) {
-                if (item.action === "remove") continue;
-                throw new Error(`The archived copy of ${item.oldFile} is missing.`);
+              if (wasApplied) await remote.files.remove(filePath);
+            } else if (item.action === "replace") {
+              if (wasApplied) await remote.files.remove(filePath);
+              if (wasBackedUp) {
+                if (!(await remote.files.exists(backupPath))) {
+                  throw new Error(`The backup copy of ${item.oldFile} is missing.`);
+                }
+                await remote.files.move(backupPath, oldPath);
+              } else if (wasApplied) {
+                throw new Error(`The backup copy of ${item.oldFile} is missing.`);
               }
-              await remote.files.write(oldPath, archivePath(target.id, job.id, item.oldFile));
+            } else if (item.action === "remove") {
+              if (wasBackedUp) {
+                if (!(await remote.files.exists(backupPath))) {
+                  throw new Error(`The backup copy of ${item.oldFile} is missing.`);
+                }
+                await remote.files.move(backupPath, oldPath);
+              }
             } else if (item.action === "disable" || item.action === "enable") {
-              await remote.files.rename(filePath, oldPath);
+              if (wasApplied) await remote.files.rename(filePath, oldPath);
             }
           }
+          await remote.files.removeTree(backupDir).catch(() => {});
           await query(
             "UPDATE sync_job_items SET status = 'rolled_back' WHERE job_id = $1 AND status <> 'rolled_back'",
             [job.id]
@@ -395,7 +448,6 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           });
           return { job, ok: false, rolledBack: true, restartedReady, error: err.message };
         } catch (rollbackErr) {
-          keepArchive = true;
           await appendJobLog(job.id, logLines, `ROLLBACK FAILED ${rollbackErr.message}`);
           await query(
             "UPDATE sync_jobs SET status = 'failed', result = $2::jsonb, finished_at = now() WHERE id = $1",
@@ -427,7 +479,6 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       return { job, ok: false, rolledBack: false, error: err.message };
     }
   } finally {
-    if (job && !keepArchive) await discardArchive(targetId, job.id).catch(() => {});
     if (remote) await remote.close().catch(() => {});
     await release();
   }

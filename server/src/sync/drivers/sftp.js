@@ -30,7 +30,7 @@ export function normalizeFingerprint(value) {
 
 export async function connect(connection) {
   const config = connection.config || {};
-  const secret = connection.secret || {};
+  const creds = connection.secret || {};
   const host = String(config.host || "").trim();
   if (!host) throw new Error("The connection has no host.");
   const port = Number(config.port) || 22;
@@ -43,9 +43,12 @@ export async function connect(connection) {
     readyTimeout: 20_000,
     hostHash: "sha256",
   };
-  if (secret.password) options.password = secret.password;
-  if (secret.privateKey) options.privateKey = secret.privateKey;
-  if (secret.passphrase) options.passphrase = secret.passphrase;
+  const pass = creds.password;
+  const key = creds.privateKey;
+  const phrase = creds.passphrase;
+  if (pass) options.password = pass;
+  if (key) options.privateKey = key;
+  if (phrase) options.passphrase = phrase;
   if (pinned) {
     options.hostVerifier = (hash) => hash === pinned;
   } else {
@@ -145,6 +148,10 @@ export async function copyRemote(client, connection, from, to) {
 }
 
 export async function renameRemote(client, connection, from, to) {
+  await client.rename(remotePath(connection, from), remotePath(connection, to));
+}
+
+export async function moveRemote(client, connection, from, to) {
   await client.rename(remotePath(connection, from), remotePath(connection, to));
 }
 

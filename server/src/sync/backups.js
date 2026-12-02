@@ -7,6 +7,19 @@ function backupDir(target) {
   return path.posix.join(path.posix.dirname(target.mods_path || "mods"), "mods_backup");
 }
 
+export function backupDirFor(target, jobId) {
+  return path.posix.join(backupDir(target), String(jobId));
+}
+
+export function backupsToPrune(names, keep) {
+  const folders = names
+    .filter((name) => /^\d+$/.test(String(name)))
+    .map(Number)
+    .sort((a, b) => b - a);
+  const limit = Math.max(1, Number(keep) || 1);
+  return folders.slice(limit).map(String);
+}
+
 async function treeStats(remote, dir) {
   const entries = await remote.files.listDir(dir).catch(() => []);
   let files = 0;
@@ -52,4 +65,22 @@ export async function deleteBackupFolders(targetId) {
     }
     return { dir, folders: folders.length, files, bytes };
   });
+}
+
+export async function pruneBackupFoldersOn(remote, target, keep) {
+  const dir = backupDir(target);
+  const entries = await remote.files.listDir(dir).catch(() => []);
+  const folders = entries.filter((entry) => entry.type === "d");
+  const stale = new Set(backupsToPrune(folders.map((entry) => entry.name), keep));
+  let removed = 0;
+  for (const folder of folders) {
+    if (!stale.has(folder.name)) continue;
+    await remote.files.removeTree(folder.path || path.posix.join(dir, folder.name)).catch(() => {});
+    removed += 1;
+  }
+  return { dir, removed, kept: folders.length - removed };
+}
+
+export async function pruneBackupFolders(targetId, keep) {
+  return withRemote(targetId, (target, remote) => pruneBackupFoldersOn(remote, target, keep));
 }

@@ -175,6 +175,18 @@ export async function renameFile(connection, serverId, from, to) {
   });
 }
 
+export async function moveFile(connection, serverId, from, to) {
+  if (parentOf(from) === parentOf(to)) {
+    await renameFile(connection, serverId, from, to);
+    return;
+  }
+  // Pterodactyl renames only inside one folder. A cross-folder move has to
+  // copy the bytes through the panel and then drop the source.
+  const buffer = await readFile(connection, serverId, from);
+  await writeBuffer(connection, serverId, to, buffer);
+  await removeFile(connection, serverId, from);
+}
+
 export async function removeFile(connection, serverId, file) {
   await request(connection, "POST", serverPath(connection, serverId, "/files/delete"), {
     json: { root: parentOf(file), files: [path.posix.basename(file)] },

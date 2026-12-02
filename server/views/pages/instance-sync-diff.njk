@@ -53,7 +53,7 @@
   <div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
     <div>
       <p class="cell-main">{{ changes }} change{% if changes != 1 %}s{% endif %} can be applied{% if removeCount %} · {{ removeCount }} old version{% if removeCount != 1 %}s{% endif %} deleted{% endif %}</p>
-      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, archives the old jars on ModWatch, writes the selected files, starts the server and waits for ready. A failure restores the archived jars. No mods_backup folder is written on the server.</p>
+      <p class="hint" style="margin-top:3px">This stops {{ target.name }}, moves the old jars into mods_backup on the server, writes the selected files, starts the server and waits for ready. A failure restores the jars from that folder.</p>
     </div>
     {% if isAdmin and powerReady %}
     <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/apply"
@@ -67,7 +67,7 @@
       data-progress-background
       data-progress-title="Applying sync to {{ target.name }}"
       data-progress-message="The job runs in the background; you can follow it here or on its job page."
-      data-progress-steps="Prepare local jars|Archive old jars on ModWatch|Stop the server|Write and verify|Start the server|Wait for ready|Write the result"
+      data-progress-steps="Prepare local jars|Stop the server|Back up old jars on the server|Write and verify|Start the server|Wait for ready|Write the result"
       data-progress-done-title="Sync complete"
       data-progress-done-label="Open the job">
       {% include "partials/csrf.njk" %}
@@ -83,7 +83,7 @@
 
 <section class="panel" data-facet-filter data-facet-target="#sync-diff-results" data-facet-empty="#sync-filter-empty" data-facet-noun="row">
   <div class="panel-head">
-    <div><h2 class="panel-title">Diff</h2><p class="panel-sub">Read-only until you apply; old jars are archived on ModWatch, not in a server backup folder</p></div>
+    <div><h2 class="panel-title">Diff</h2><p class="panel-sub">Read-only until you apply; old jars are backed up on the server in mods_backup</p></div>
   </div>
   <div class="toolbar">
     <div class="toolbar-left">
