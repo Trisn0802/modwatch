@@ -64,3 +64,30 @@ test("does not remove old jars of a blocked, unavailable project", () => {
   assert.equal(plan.counts.extra, 1);
   assert.equal(plan.counts.blocked, 1);
 });
+
+test("matches a manually uploaded file by hash even with a different name", () => {
+  const plan = buildPlan(desired, [
+    observed("godwand-manual-1.5.1.jar", "current", "1760928"),
+    observed("godwand-forge-1.20.1-1.4.3.jar", "old", "1760928"),
+  ], { removeOldVersions: true });
+  const keep = plan.items.find((item) => item.modId === 1 && item.action === "keep");
+  assert.equal(keep.file, "godwand-manual-1.5.1.jar");
+  assert.equal(plan.items.find((item) => item.action === "remove").oldFile, "godwand-forge-1.20.1-1.4.3.jar");
+});
+
+test("reports a manually uploaded untracked jar as extra", () => {
+  const plan = buildPlan(desired, [
+    observed("godwand-manual-1.5.1.jar", "current", "1760928"),
+    observed("brand-new-mod-1.0.jar", "newhash", null),
+  ], { removeOldVersions: true });
+  assert.equal(plan.items.find((item) => item.file === "brand-new-mod-1.0.jar").action, "extra");
+});
+
+test("carries the desired file size into add and replace items", () => {
+  const plan = buildPlan(
+    [{ ...desired[0], file_size: 123 }],
+    [observed("godwand-forge-1.20.1-1.4.3.jar", "old", "1760928")],
+    { removeOldVersions: true }
+  );
+  assert.equal(plan.items.find((item) => item.action === "replace").fileSize, 123);
+});

@@ -70,7 +70,7 @@ async function mapProjects(observed) {
 
 async function desiredMods(instanceId, sides) {
   const { rows } = await query(
-    `SELECT id, name, kind, side, status, disabled, file_name, file_sha1, installed_version, stored_path, download_url, project_id
+    `SELECT id, name, kind, side, status, disabled, file_name, file_sha1, file_size, installed_version, stored_path, download_url, project_id
        FROM mods
       WHERE instance_id = $1 AND kind = 'mod' AND status <> 'ignored'
         AND side = ANY($2::text[])
@@ -88,6 +88,7 @@ async function desiredMods(instanceId, sides) {
       name: mod.name,
       file_name: mod.file_name,
       file_sha1: sha1,
+      file_size: Number(mod.file_size) || null,
       project_id: mod.project_id || null,
       installed_version: mod.installed_version,
       disabled: Boolean(mod.disabled),

@@ -82,6 +82,14 @@
 </section>
 {% endif %}
 
+{% if largeItems.length %}
+<div class="notice" style="margin-bottom:16px">
+  <strong>{{ largeItems.length }} large file{% if largeItems.length != 1 %}s{% endif %} will be attempted last.</strong>
+  {% for item in largeItems %}{{ item.file }} ({{ item.size | fileSize }}){% if not loop.last %}, {% endif %}{% endfor %}.
+  If the provider rejects them, they are skipped and reported. Download and upload manually or configure SFTP for this target.
+</div>
+{% endif %}
+
 <section class="panel" data-facet-filter data-facet-target="#sync-diff-results" data-facet-empty="#sync-filter-empty" data-facet-noun="row">
   <div class="panel-head">
     <div><h2 class="panel-title">Diff</h2><p class="panel-sub">Read-only until you apply; old jars are backed up on the server in mods_backup</p></div>
@@ -169,7 +177,24 @@
             {{ item.oldFile or item.file or 'missing' }}
             {% endif %}
           </td>
-          <td><span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% elif item.action == 'remove' or item.action == 'blocked' %}neg{% else %}muted{% endif %}">{{ item.action }}</span></td>
+          <td>
+            <span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% elif item.action == 'remove' or item.action == 'blocked' %}neg{% else %}muted{% endif %}">{{ item.action }}</span>
+            {% if item.modId and (item.action == 'add' or item.action == 'replace') %}
+            <form method="post" action="/instances/{{ instance.id }}/servers/{{ target.id }}/apply-file"
+              style="margin-top:6px"
+              data-progress-background
+              data-progress-title="Syncing {{ item.file }}"
+              data-progress-message="Stopping the server, backing up the old jar and uploading this file."
+              data-progress-steps="Prepare the jar|Stop the server|Back up the old jar|Upload and verify|Start the server|Wait for ready">
+              {% include "partials/csrf.njk" %}
+              <input type="hidden" name="mod_id" value="{{ item.modId }}">
+              <input type="hidden" name="file" value="{{ item.file }}">
+              <input type="hidden" name="action" value="{{ item.action }}">
+              <button class="btn sm" type="submit">{{ icon('refresh') }} Sync file</button>
+            </form>
+            <a class="link-btn" style="display:inline-block;margin-top:4px" href="/projects/{{ item.modId }}/file" title="Download this jar for manual upload">{{ icon('download') }} Download</a>
+            {% endif %}
+          </td>
           <td class="hide-sm faint">{{ item.reason or '—' }}</td>
         </tr>
         {% endfor %}

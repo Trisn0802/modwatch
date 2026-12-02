@@ -8,6 +8,7 @@ import { flash } from "../../middleware.js";
 import { createNotifications, telegramSend } from "../../notify.js";
 import { insertMod, cacheInstalledVersion, markUpdated, VALID_SOURCES } from "../../project-service.js";
 import { ensureStoredJar, refreshStoredJar, setStoredDisabled } from "../../export.js";
+import { jarAbsolute } from "../../uploads.js";
 import { updateModToLatest, setModVersion } from "../../updater.js";
 import { CHANNEL, LOADER, SIDE, SOURCE, STATUS } from "../../labels.js";
 import { KIND_ORDER, kindLabel, normalizeKind } from "../../kinds.js";
@@ -331,6 +332,23 @@ projectsRouter.get("/projects/:id", async (req, res, next) => {
       sideLabel: SIDE[mod.side],
       loaderLabel: LOADER[mod.loader],
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+projectsRouter.get("/projects/:id/file", async (req, res, next) => {
+  try {
+    const { rows } = await query("SELECT * FROM mods WHERE id = $1", [intParam(req.params.id)]);
+    const mod = rows[0];
+    if (!mod) return next();
+    const stored = await ensureStoredJar(mod);
+    const absolute = jarAbsolute(stored);
+    if (!absolute) {
+      flash(req, "error", "That file is not stored yet and has no download URL.");
+      return res.redirect(`/projects/${mod.id}`);
+    }
+    res.download(absolute, mod.file_name || `project-${mod.id}.jar`);
   } catch (err) {
     next(err);
   }

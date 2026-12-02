@@ -25,6 +25,18 @@
 <div class="error-box" role="alert" style="margin-bottom:16px">{{ icon('alert') }}<span>{{ job.result.error }}</span></div>
 {% endif %}
 
+{% if job.result.skipped and job.result.skipped.length %}
+<div class="notice" style="margin-bottom:16px">
+  <strong>{{ job.result.skipped.length }} file{% if job.result.skipped.length != 1 %}s{% endif %} skipped.</strong>
+  <ul style="margin:6px 0 0 18px;padding:0">
+    {% for entry in job.result.skipped %}
+    <li>{{ entry.file }} ({{ entry.size | fileSize }}): {{ entry.error | truncate(180) }}</li>
+    {% endfor %}
+  </ul>
+  <p style="margin-top:6px">Download the file from the diff page and upload it manually, then scan again. Or configure SFTP for this target.</p>
+</div>
+{% endif %}
+
 {% if job.result.interrupted %}
 <div class="error-box" role="alert" style="margin-bottom:16px">{{ icon('alert') }}<span>The app restarted before this job finished. Run the apply again.</span></div>
 {% endif %}
@@ -95,7 +107,7 @@
               <td>{{ item.mod_id or '—' }}</td>
               <td><span class="pill {% if item.action == 'add' or item.action == 'enable' %}pos{% elif item.action == 'replace' or item.action == 'disable' %}warn{% else %}muted{% endif %}">{{ item.action }}</span></td>
               <td><span class="mono-sm">{{ item.old_file_name or item.file_name }}</span>{% if item.old_file_name and item.old_file_name != item.file_name %}<span class="cell-sub">→ {{ item.file_name }}</span>{% endif %}</td>
-              <td><span class="pill {% if item.status == 'done' %}pos{% elif item.status == 'failed' or item.status == 'rolled_back' %}neg{% else %}muted{% endif %}">{{ item.status }}</span>{% if item.error %}<span class="cell-sub">{{ item.error }}</span>{% endif %}</td>
+              <td><span class="pill {% if item.status == 'done' %}pos{% elif item.status == 'failed' or item.status == 'rolled_back' %}neg{% elif item.status == 'skipped' %}warn{% else %}muted{% endif %}">{{ item.status }}</span>{% if item.error %}<span class="cell-sub">{{ item.error }}</span>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>

@@ -10,15 +10,34 @@ import { createNotifications, telegramSend } from "../notify.js";
 import { scanTarget, syncConnectionById, syncTargetById } from "./index.js";
 import { createRemote } from "./remote.js";
 import { backupDirFor, pruneBackupsOn } from "./backups.js";
+import { LARGE_UPLOAD_BYTES } from "./plan.js";
 
 const APPLY_ACTIONS = new Set(["add", "replace", "remove", "disable", "enable"]);
 const MAX_CHANGES = 50;
-const MAX_PANEL_UPLOAD_BYTES = 20 * 1024 * 1024;
+const UPLOAD_ATTEMPTS = 2;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function localSha1(file) {
   return crypto.createHash("sha1").update(fs.readFileSync(file)).digest("hex");
+}
+
+function isProviderLimit(err) {
+  const message = String(err?.message || err || "");
+  return /\b(413|504|520|521|522|523|524)\b|timeout|timed out|gateway|payload too large|ECONNRESET|ETIMEDOUT|socket hang up/i.test(message);
+}
+
+function uploadSize(item, prepared) {
+  return prepared.get(item.file || item.oldFile)?.size || 0;
+}
+
+function sortApplyItems(items, prepared) {
+  return [...items].sort((a, b) => {
+    const fast = (item) => (["remove", "disable", "enable"].includes(item.action) ? 0 : 1);
+    const rank = fast(a) - fast(b);
+    if (rank) return rank;
+    return uploadSize(a, prepared) - uploadSize(b, prepared);
+  });
 }
 
 async function markSummaryApplied(targetId, appliedItems, prepared) {
@@ -170,7 +189,7 @@ async function syncRecipients(userId) {
   return rows.map((row) => row.id);
 }
 
-export async function applyTarget(targetId, { userId = null, onProgress, jobId = null, restart = true } = {}) {
+export async function applyTarget(targetId, { userId = null, onProgress, jobId = null, restart = true, only = null } = {}) {
   const report = (event) => { try { onProgress?.(event); } catch {} };
   const release = await tryAdvisoryLock(907000 + targetId);
   if (!release) throw new Error("A sync job is already running for this target.");
@@ -197,7 +216,15 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
         percent: Math.min(25, event.percent || 20),
       }),
     });
-    const items = scan.plan.items.filter((item) => APPLY_ACTIONS.has(item.action));
+    let items = scan.plan.items.filter((item) => APPLY_ACTIONS.has(item.action));
+    if (only) {
+      items = items.filter((item) =>
+        (!only.modId || Number(item.modId) === Number(only.modId)) &&
+        (!only.file || item.file === only.file || item.oldFile === only.file) &&
+        (!only.action || item.action === only.action)
+      );
+      if (!items.length) throw new Error("That file no longer needs a change.");
+    }
     if (!items.length) throw new Error("There are no add, replace, remove, enable or disable items to apply.");
     if (items.length > MAX_CHANGES) throw new Error(`The plan has ${items.length} changes; the safety limit is ${MAX_CHANGES}.`);
 
@@ -258,25 +285,26 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
     // Keep the jars this job replaces or removes in mods_backup on the server.
     // The backup is written after the server stops, so a live server never
     // loses a jar that it might read before the new file is in place.
-    const backupDir = backupDirFor(target, job.id);
+    const startTimeoutMs = Math.max(60, Number(target.start_timeout_seconds) || 300) * 1000;
+    const stopTimeoutMs = remote.stopTimeoutMs || 180_000;
+    const ordered = sortApplyItems(items, prepared);
     const panelOnly = remote.kind === "pterodactyl" && !remote.sftp;
     const backupPathFor = (fileName) => panelOnly
       ? path.posix.join(modsPath, `${fileName}.modwatch-bak-${job.id}`)
       : path.posix.join(backupDir, fileName);
-    const startTimeoutMs = Math.max(60, Number(target.start_timeout_seconds) || 300) * 1000;
-    const stopTimeoutMs = remote.stopTimeoutMs || 180_000;
     let stopped = false;
     const applied = [];
     const backedUp = [];
+    const skipped = [];
+    let changed = 0;
+    const skippedPayload = () => skipped.map(({ item, file, size, error }) => ({
+      modId: item.modId || null, name: item.name, file, size, error,
+    }));
     try {
-      if (panelOnly) {
-        const large = [...prepared.entries()].find(([, file]) => file.size > MAX_PANEL_UPLOAD_BYTES);
-        if (large) {
-          const [name, file] = large;
-          throw new Error(`${name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB. The Pterodactyl panel API times out on large uploads behind Cloudflare. Add the panel account password under Settings → Sync so ModWatch can transfer files over SFTP.`);
-        }
-      }
       await remote.files.mkdir(modsPath);
+      if (!panelOnly && ordered.some((item) => ["replace", "remove"].includes(item.action) && item.oldFile)) {
+        await remote.files.mkdir(backupDir);
+      }
 
       report({ stage: "stop", message: `Stopping ${serverName}`, percent: 45 });
       await remote.power.stop();
@@ -289,37 +317,67 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
       stopped = true;
       await appendJobLog(job.id, logLines, "Server stopped.");
 
-      const backupItems = items.filter((item) => ["replace", "remove"].includes(item.action) && item.oldFile);
-      if (backupItems.length) {
-        report({ stage: "backup", message: "Backing up the old jars on the server", percent: 49 });
-        if (!panelOnly) await remote.files.mkdir(backupDir);
-        for (const item of backupItems) {
-          const oldPath = path.posix.join(modsPath, item.oldFile);
-          if (!(await remote.files.exists(oldPath))) {
-            if (item.action === "remove") continue;
-            throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
-          }
-          await remote.files.move(oldPath, backupPathFor(item.oldFile));
-          backedUp.push(item);
-          await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupPathFor(item.oldFile)}`);
-        }
-      }
-
-      for (const item of items) {
+      for (const item of ordered) {
         const filePath = path.posix.join(modsPath, item.file);
         const oldPath = item.oldFile ? path.posix.join(modsPath, item.oldFile) : "";
         if (item.action === "add" || item.action === "replace") {
           const file = prepared.get(item.file || item.oldFile);
           if (!file) throw new Error(`${item.name}: the prepared local file is missing.`);
+          const backupPath = item.oldFile ? backupPathFor(item.oldFile) : "";
+          if (item.action === "replace" && oldPath) {
+            if (!(await remote.files.exists(oldPath))) {
+              throw new Error(`${item.name}: the old file ${item.oldFile} is missing on the server.`);
+            }
+            await remote.files.move(oldPath, backupPath);
+            backedUp.push(item);
+            await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupPath}`);
+          }
           const tmpPath = path.posix.join(modsPath, `${item.file}.modwatch-tmp`);
-          await remote.files.write(tmpPath, file.local);
-          const uploaded = await remote.files.hash(tmpPath);
-          if (uploaded.sha1 !== file.sha1) throw new Error(`${item.name}: uploaded file hash did not match.`);
-          await remote.files.rename(tmpPath, filePath);
+          let skippedItem = false;
+          for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt += 1) {
+            try {
+              await remote.files.write(tmpPath, file.local);
+              const uploaded = await remote.files.hash(tmpPath);
+              if (uploaded.sha1 !== file.sha1) throw new Error(`${item.name}: uploaded file hash did not match.`);
+              await remote.files.rename(tmpPath, filePath);
+              break;
+            } catch (err) {
+              await remote.files.remove(tmpPath).catch(() => {});
+              if (attempt < UPLOAD_ATTEMPTS) {
+                report({ stage: "retry", message: `Retrying ${item.file}`, percent: 50, attempt });
+                await sleep(1500);
+                continue;
+              }
+              if (uploadSize(item, prepared) > LARGE_UPLOAD_BYTES && isProviderLimit(err)) {
+                if (item.action === "replace" && backupPath && await remote.files.exists(backupPath)) {
+                  await remote.files.move(backupPath, oldPath);
+                  const index = backedUp.indexOf(item);
+                  if (index >= 0) backedUp.splice(index, 1);
+                }
+                skipped.push({ item, file: item.file, size: uploadSize(item, prepared), error: err.message });
+                await query(
+                  "UPDATE sync_job_items SET status = 'skipped', error = $2 WHERE job_id = $1 AND file_name = $3",
+                  [job.id, String(err.message).slice(0, 500), item.file]
+                );
+                await appendJobLog(job.id, logLines, `SKIPPED ${item.file}: ${err.message}`);
+                skippedItem = true;
+                break;
+              }
+              throw err;
+            }
+          }
+          if (skippedItem) continue;
+          changed += 1;
           applied.push(item);
           await query("UPDATE sync_job_items SET status = 'done', sha1 = $2 WHERE job_id = $1 AND file_name = $3", [job.id, file.sha1, item.file]);
           await appendJobLog(job.id, logLines, `${item.action} ${item.file}`);
         } else if (item.action === "remove") {
+          if (oldPath && await remote.files.exists(oldPath)) {
+            await remote.files.move(oldPath, backupPathFor(item.oldFile));
+            backedUp.push(item);
+            await appendJobLog(job.id, logLines, `Backed up ${item.oldFile} to ${backupPathFor(item.oldFile)}`);
+            changed += 1;
+          }
           await query("UPDATE sync_job_items SET status = 'done' WHERE job_id = $1 AND file_name = $2", [job.id, item.oldFile]);
           await appendJobLog(job.id, logLines, `remove ${item.oldFile}`);
         } else if (item.action === "disable" || item.action === "enable") {
@@ -327,13 +385,15 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
             throw new Error(`${item.name}: the file to ${item.action} is missing on the server.`);
           }
           await remote.files.rename(oldPath, filePath);
-          await query("UPDATE sync_job_items SET status = 'done' WHERE job_id = $1 AND file_name = $2", [job.id, item.file]);
+          changed += 1;
           applied.push(item);
+          await query("UPDATE sync_job_items SET status = 'done' WHERE job_id = $1 AND file_name = $2", [job.id, item.file]);
           await appendJobLog(job.id, logLines, `${item.action} ${item.oldFile} -> ${item.file}`);
         }
       }
 
-      if (restart) {
+      const shouldRestart = restart && (wasStarted || changed > 0);
+      if (shouldRestart) {
         const crashBefore = await crashNames(remote);
         report({ stage: "start", message: `Starting ${serverName}`, percent: 60 });
         await remote.power.start();
@@ -347,45 +407,57 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
         const after = await remote.power.status();
         if (!remote.power.isStarted(after)) throw new Error("The server stopped after it reported ready.");
         await appendJobLog(job.id, logLines, "Server reached ready and stayed up.");
+      } else if (changed) {
+        await appendJobLog(job.id, logLines, `Applied ${changed} file(s); restart required.`);
       } else {
-        await appendJobLog(job.id, logLines, `Applied ${applied.length} file(s); restart required.`);
+        await appendJobLog(job.id, logLines, `No files changed; ${skipped.length} skipped.`);
       }
 
-      const result = restart
-        ? { changes: applied.length }
-        : { changes: applied.length, restart_required: true, was_running: wasStarted };
+      const skippedList = skippedPayload();
+      const result = {
+        changes: changed,
+        skipped: skippedList,
+        restart_required: Boolean(restart && !shouldRestart && changed > 0),
+        was_running: wasStarted,
+      };
       await query(
         "UPDATE sync_jobs SET status = 'succeeded', result = $2::jsonb, finished_at = now() WHERE id = $1",
         [job.id, JSON.stringify(result)]
       );
       await pruneBackupsOn(remote, target, target.keep_backups).catch(() => {});
-      await markSummaryApplied(target.id, items, prepared).catch(() => {});
-      report({
-        stage: "done",
-        message: restart
-          ? `Applied ${applied.length} change(s); server ready`
-          : `Applied ${applied.length} change(s); restart required`,
-        percent: 100,
-        restartRequired: !restart,
-      });
+      const completed = items.filter((item) => !skipped.some((entry) => entry.item === item));
+      await markSummaryApplied(target.id, completed, prepared).catch(() => {});
+      const skippedSuffix = skippedList.length ? `, ${skippedList.length} skipped` : "";
+      const doneMessage = shouldRestart
+        ? `Applied ${changed} change(s)${skippedSuffix}; server ready`
+        : changed
+          ? `Applied ${changed} change(s)${skippedSuffix}; restart required`
+          : `No files changed${skippedSuffix}; server left stopped`;
+      report({ stage: "done", message: doneMessage, percent: 100, restartRequired: result.restart_required });
 
       const recipients = await syncRecipients(userId);
+      const skippedNote = skippedList.length
+        ? ` ${skippedList.length} file${skippedList.length === 1 ? "" : "s"} skipped: ${skippedList.map((entry) => entry.file).join(", ")}.`
+        : "";
+      const body = shouldRestart
+        ? `${changed} change(s) applied.${skippedNote} The server reached ready.`
+        : changed
+          ? `${changed} change(s) applied.${skippedNote} Restart the server to load them.`
+          : `No files changed.${skippedNote} The server was left stopped.`;
       await createNotifications({
         kind: "sync",
         instanceId: target.instance_id,
         syncJobId: job.id,
-        title: `Server sync: ${serverName}`,
-        body: restart
-          ? `${applied.length} change(s) applied and the server reached ready.`
-          : `${applied.length} change(s) applied. Restart the server to load them.`,
+        title: `Server sync: ${serverName}${skippedList.length ? ` (${skippedList.length} skipped)` : ""}`,
+        body,
         userIds: recipients,
       });
-      await telegramSend(`ModWatch · ${serverName}\n${applied.length} file(s) synced${restart ? "; server is ready." : "; restart required."}`);
+      await telegramSend(`ModWatch · ${serverName}\n${changed} file(s) synced${result.restart_required ? "; restart required" : shouldRestart ? "; server is ready" : "; no files changed"}.${skippedNote}`);
       await logActivity({
         userId, action: "sync_applied", subjectType: "instance", subjectId: target.instance_id,
-        meta: { target: target.name, changes: applied.length, restart_required: !restart },
+        meta: { target: target.name, changes: changed, skipped: skippedList.length, restart_required: result.restart_required },
       });
-      return { job, ok: true, changes: applied.length, restartRequired: !restart };
+      return { job, ok: true, changes: changed, skipped: skippedList, restartRequired: result.restart_required };
     } catch (err) {
       await appendJobLog(job.id, logLines, `ERROR ${err.message}`);
       if (stopped) {
@@ -447,14 +519,15 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
           await appendJobLog(job.id, logLines, `Restored ${restoredFiles.size} file(s) from the server backup.`);
           await query(
             "UPDATE sync_jobs SET status = 'rolled_back', result = $2::jsonb, finished_at = now() WHERE id = $1",
-            [job.id, JSON.stringify({ error: err.message, restored: restoredFiles.size, restarted_ready: restartedReady })]
+            [job.id, JSON.stringify({ error: err.message, restored: restoredFiles.size, skipped: skippedPayload(), restarted_ready: restartedReady })]
           );
+          const rolledSkipped = skipped.length ? ` ${skipped.length} file(s) were already skipped: ${skipped.map((entry) => entry.file).join(", ")}.` : "";
           await createNotifications({
             kind: "sync",
             instanceId: target.instance_id,
             syncJobId: job.id,
             title: `Sync rolled back: ${serverName}`,
-            body: `${err.message}. The previous jars were restored and the server was restarted.`,
+            body: `${err.message}. The previous jars were restored and the server was restarted.${rolledSkipped}`,
             userIds: await syncRecipients(userId),
           });
           await telegramSend(`ModWatch · ${serverName}\nRolled back: ${err.message}`);
@@ -462,7 +535,7 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
             userId, action: "sync_rolled_back", subjectType: "instance", subjectId: target.instance_id,
             meta: { target: target.name, error: err.message },
           });
-          return { job, ok: false, rolledBack: true, restartedReady, error: err.message };
+          return { job, ok: false, rolledBack: true, restartedReady, skipped: skippedPayload(), error: err.message };
         } catch (rollbackErr) {
           await appendJobLog(job.id, logLines, `ROLLBACK FAILED ${rollbackErr.message}`);
           await query(

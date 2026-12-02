@@ -9,6 +9,7 @@ import { syncConnectionById, syncConnectionList, syncTargetById, syncTargetsForI
 import { applyTarget, restartTarget } from "../../sync/apply.js";
 import { deleteBackupFolders } from "../../sync/backups.js";
 import { runScanJob } from "../../sync/scan-job.js";
+import { LARGE_UPLOAD_BYTES } from "../../sync/plan.js";
 import { ampConfigured } from "../../sync/drivers/amp.js";
 import { pterodactylConfigured } from "../../sync/drivers/pterodactyl.js";
 import { normalizeFingerprint } from "../../sync/drivers/sftp.js";
@@ -415,6 +416,9 @@ syncRouter.get("/instances/:id/servers/:targetId", async (req, res, next) => {
         count,
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
+    const largeItems = (viewSummary?.items || [])
+      .filter((item) => ["add", "replace"].includes(item.action) && Number(item.fileSize) > LARGE_UPLOAD_BYTES)
+      .map((item) => ({ file: item.file, name: item.name, size: Number(item.fileSize) }));
     const connection = await syncConnectionById(target.connection_id);
     const powerReady = connection.driver === "pterodactyl"
       ? pterodactylConfigured(connection) && Boolean(target.remote_ref)
@@ -426,6 +430,7 @@ syncRouter.get("/instances/:id/servers/:targetId", async (req, res, next) => {
       target,
       summary: viewSummary,
       actionOptions,
+      largeItems,
       powerReady,
       isAdmin: req.session.user.role === "admin",
     });
@@ -536,6 +541,85 @@ syncRouter.post("/instances/:id/servers/:targetId/apply", requireAdmin, async (r
             body: err.message,
             userIds: [userId],
           }).catch(() => {});
+          failProgress(op, err.message || "The sync could not start.", { jobId: job.id, jobUrl });
+        });
+    });
+  } catch (err) {
+    failProgress(op, err.message);
+    if (json) return res.status(500).json({ ok: false, error: err.message });
+    flash(req, "error", err.message || "The sync could not start.");
+    res.redirect(`/instances/${instance.id}/servers/${target.id}`);
+  }
+});
+
+syncRouter.post("/instances/:id/servers/:targetId/apply-file", requireAdmin, async (req, res, next) => {
+  const instance = await instanceById(intParam(req.params.id)).catch(() => null);
+  if (!instance) return next();
+  const target = await syncTargetById(intParam(req.params.targetId)).catch(() => null);
+  if (!target || target.instance_id !== instance.id) return next();
+  const userId = req.session.user.id;
+  const op = isProgressOp(req.body.progress_op) ? req.body.progress_op : "";
+  const json = req.get("X-Requested-With") === "fetch";
+  const only = {
+    modId: intParam(req.body.mod_id) || null,
+    file: String(req.body.file || "").trim(),
+    action: String(req.body.action || "").trim(),
+  };
+  if (!only.modId && !only.file) {
+    const message = "Choose a file to sync.";
+    if (json) return res.status(400).json({ ok: false, error: message });
+    flash(req, "error", message);
+    return res.redirect(`/instances/${instance.id}/servers/${target.id}`);
+  }
+  try {
+    const { rows: active } = await query(
+      `SELECT id FROM sync_jobs
+        WHERE target_id = $1 AND status IN ('queued', 'running')
+        ORDER BY id DESC LIMIT 1`,
+      [target.id]
+    );
+    if (active[0]) {
+      const message = "A sync job is already running for this target.";
+      if (json) return res.status(409).json({ ok: false, error: message });
+      flash(req, "error", message);
+      return res.redirect(`/instances/${instance.id}/servers/${target.id}`);
+    }
+
+    const { rows } = await query(
+      `INSERT INTO sync_jobs (target_id, user_id, mode, status, plan, started_at)
+       VALUES ($1,$2,'apply','queued','{}'::jsonb,now()) RETURNING *`,
+      [target.id, userId]
+    );
+    const job = rows[0];
+    const jobUrl = `/sync-jobs/${job.id}`;
+    publishProgress(op, { stage: "start", message: "Starting the single-file sync", percent: 3, jobId: job.id, jobUrl });
+    if (json) res.status(202).json({ ok: true, jobId: job.id, op, jobUrl });
+    else res.redirect(303, jobUrl);
+
+    setImmediate(() => {
+      applyTarget(target.id, {
+        userId,
+        jobId: job.id,
+        restart: true,
+        only,
+        onProgress: (event) => publishProgress(op, {
+          ...event,
+          jobId: job.id,
+          jobUrl,
+        }),
+      })
+        .then((result) => {
+          if (result.ok) return;
+          const meta = result.rolledBack
+            ? { rolledBack: true, restartedReady: result.restartedReady !== false }
+            : {};
+          failProgress(op, result.error || "The sync did not complete.", { ...meta, jobId: job.id, jobUrl });
+        })
+        .catch(async (err) => {
+          await query(
+            "UPDATE sync_jobs SET status = 'failed', result = $2::jsonb, finished_at = now() WHERE id = $1",
+            [job.id, JSON.stringify({ error: err.message })]
+          ).catch(() => {});
           failProgress(op, err.message || "The sync could not start.", { jobId: job.id, jobUrl });
         });
     });

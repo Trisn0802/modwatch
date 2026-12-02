@@ -1,3 +1,5 @@
+export const LARGE_UPLOAD_BYTES = 20 * 1024 * 1024;
+
 function baseName(name) {
   return String(name || "").replace(/\.disabled$/i, "");
 }
@@ -74,6 +76,7 @@ export function buildPlan(desired, observed, { removeOldVersions = false } = {})
       items.push({
         modId: mod.id, name: mod.name, version: mod.installed_version || "", action: "add",
         file: mod.disabled ? `${name}.disabled` : name, oldFile: "",
+        fileSize: mod.file_size || null,
         reason: mod.disabled
           ? "Disabled in ModWatch; add as disabled"
           : mod.stored ? "Missing on server" : "Missing on server; will download from source",
@@ -111,6 +114,7 @@ export function buildPlan(desired, observed, { removeOldVersions = false } = {})
     items.push({
       modId: mod.id, name: mod.name, version: mod.installed_version || "", action: "replace",
       file: mod.disabled ? `${name}.disabled` : name, oldFile: remote.name,
+      fileSize: mod.file_size || null,
       remoteSha1: remote.sha1, remoteSize: remote.size,
       reason: mod.stored
         ? `Different file (${remote.name})`
