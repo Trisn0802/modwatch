@@ -441,9 +441,13 @@ export async function applyTarget(targetId, { userId = null, onProgress, jobId =
               ? "Server restarted after rollback and reached ready."
               : "Server restarted after rollback but did not report ready."
           );
+          const restoredFiles = new Set();
+          for (const item of backedUp) restoredFiles.add(item.oldFile || item.file);
+          for (const item of applied) restoredFiles.add(item.file || item.oldFile);
+          await appendJobLog(job.id, logLines, `Restored ${restoredFiles.size} file(s) from the server backup.`);
           await query(
             "UPDATE sync_jobs SET status = 'rolled_back', result = $2::jsonb, finished_at = now() WHERE id = $1",
-            [job.id, JSON.stringify({ error: err.message, restored: applied.length, restarted_ready: restartedReady })]
+            [job.id, JSON.stringify({ error: err.message, restored: restoredFiles.size, restarted_ready: restartedReady })]
           );
           await createNotifications({
             kind: "sync",
